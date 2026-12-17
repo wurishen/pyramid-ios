@@ -1,0 +1,3 @@
+Temporary GitHub connector write test.
+Created on main to verify direct repository upload and trigger the existing iOS build workflow.
+This file should be deleted after the test.
