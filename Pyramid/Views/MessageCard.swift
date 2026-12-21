@@ -198,7 +198,7 @@ struct MessageCard: View {
                 .scaleEffect(scale, anchor: .topLeading)
         case let .dynamicEvent(type, title, body, raw):
             if settings.aiDynamicPerformanceEnabled {
-                DynamicPerformanceCard(type: type, title: title, body: body, scale: scale)
+                DynamicPerformanceCard(type: type, title: title, eventBody: body, scale: scale)
             } else {
                 textNodeView(raw, scale: scale)
             }
@@ -1110,7 +1110,7 @@ struct HTMLExternalResourceView: View {
 private struct DynamicPerformanceCard: View {
     let type: String
     let title: String
-    let body: String
+    let eventBody: String
     let scale: CGFloat
     @State private var appeared = false
 
@@ -1163,7 +1163,7 @@ private struct DynamicPerformanceCard: View {
                     .font(.system(size: 15 * scale, weight: .bold))
                     .foregroundStyle(.primary)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(body)
+                Text(eventBody)
                     .font(.system(size: 13 * scale))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
