@@ -465,6 +465,28 @@ final class P11HTMLCSSTranspileTests: XCTestCase {
     }
 
 
+    /// P12：min/max 尺寸约束在当前 IR 中以原始声明保真保存，供原生 renderer 消费。
+    func test26_preservesMinMaxSizeDeclarations() {
+        let style = CSSParser.parseInlineStyle(
+            "min-width: 120px; max-width: 480px; min-height: 64px; max-height: 720px;"
+        )
+        XCTAssertNotNil(style)
+        for (property, value) in [
+            ("min-width", "120px"),
+            ("max-width", "480px"),
+            ("min-height", "64px"),
+            ("max-height", "720px")
+        ] {
+            let declaration = style?.declarations.first(where: { $0.property == property })
+            XCTAssertEqual(declaration?.value, value)
+            guard case .other(let rawProperty, let rawValue) = declaration?.resolved else {
+                return XCTFail("\\(property) must remain losslessly available until promoted to a typed IR case")
+            }
+            XCTAssertEqual(rawProperty, property)
+            XCTAssertEqual(rawValue, value)
+        }
+    }
+
     /// P12：Grid 容器与列模板应被识别；尚未支持的模板细节必须保留原始值。
     func test25_parseGridLayoutDeclarations() {
         let style = CSSParser.parseInlineStyle(
