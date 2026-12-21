@@ -54,16 +54,20 @@ private struct NativeAnimationScope: View {
             .onChange(of: sessionId) { updatedSessionId in
                 coordinator.watch(NativeIRAnimationPlanner.collect(in: node),
                                   initialTree: store.raw(forSession: updatedSessionId))
+                subscription?.cancel()
+                subscription = nil
+                subscribeIfNeeded()
             }
     }
 
     private func subscribeIfNeeded() {
         guard subscription == nil else { return }
-        subscription = store.objectWillChange.sink { _ in
-            DispatchQueue.main.async {
-                coordinator.storeDidChange(tree: store.raw(forSession: sessionId))
+        subscription = store.didChange
+            .filter { $0.sessionId == sessionId }
+            .receive(on: DispatchQueue.main)
+            .sink { change in
+                coordinator.storeDidChange(tree: change.tree)
             }
-        }
     }
 }
 
