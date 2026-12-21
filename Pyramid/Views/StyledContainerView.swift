@@ -292,8 +292,9 @@ private struct StyledContainerModifier: ViewModifier {
 
     private func clamped(_ value: CGFloat, minimum: CGFloat?, maximum: CGFloat?) -> CGFloat {
         var result = value
-        if let minimum { result = max(result, minimum) }
+        // CSS 约束冲突时 min-* 优先于 max-*。
         if let maximum { result = min(result, maximum) }
+        if let minimum { result = max(result, minimum) }
         return result
     }
 
