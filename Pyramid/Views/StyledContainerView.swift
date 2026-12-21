@@ -66,15 +66,13 @@ private struct StyledContainerModifier: ViewModifier {
             v = v.opacity(CGFloat(op)).anyView()
         }
 
-        // 3. background（color 或 gradient）
-        v = applyBackground(to: v)
-
-        // 4. padding（short / longhand 之一即可 —— CSS 解析阶段已归一）
+        // 3. padding：先扩展内容盒，再绘制背景，使背景覆盖 CSS content + padding 区域。
         if let ins = paddingValue {
             v = applyEdgeInsets(ins, to: v, edgeInset: .padding)
         }
-        // 5. margin —— SwiftUI 无 .margin，用 Spacer 不直观。保守：忽略 margin（不渲染），
-        //    真实角色卡几乎不用 margin，绝大多数用 padding。
+
+        // 4. background（color 或 gradient）应包含 padding，但不包含 margin。
+        v = applyBackground(to: v)
 
         // 6. cornerRadius
         if let (n, unit) = cornerRadiusValue {
@@ -167,8 +165,13 @@ private struct StyledContainerModifier: ViewModifier {
             v = v.overlay(RoundedRectangle(cornerRadius: 0).stroke(c, lineWidth: CGFloat(w))).anyView()
         }
 
-        // 14. align-items (flex container) —— SwiftUI 默认对齐，无需改动
-        // 15. gap —— SwiftUI VStack/HStack spacing 由调用方决定，本层不强制覆盖
+        // 14. margin：在背景、边框、阴影和 transform 之后应用，保持其位于盒子外侧。
+        if let ins = marginValue {
+            v = applyEdgeInsets(ins, to: v, edgeInset: .margin)
+        }
+
+        // 15. align-items (flex container) —— 由子布局容器消费。
+        // 16. gap —— SwiftUI VStack/HStack spacing 由调用方决定，本层不强制覆盖。
 
         return AnyView(v)
     }
@@ -192,6 +195,13 @@ private struct StyledContainerModifier: ViewModifier {
     private var paddingValue: CSSEdgeInsets? {
         for d in style.declarations {
             if case .padding(let v) = d.resolved { return v }
+        }
+        return nil
+    }
+
+    private var marginValue: CSSEdgeInsets? {
+        for d in style.declarations {
+            if case .margin(let v) = d.resolved { return v }
         }
         return nil
     }
@@ -312,19 +322,21 @@ private struct StyledContainerModifier: ViewModifier {
         return AnyView(v)
     }
 
-    private enum EdgeInset { case padding }
+    private enum EdgeInset { case padding, margin }
 
     private func applyEdgeInsets<V: View>(_ ins: CSSEdgeInsets, to v: V, edgeInset: EdgeInset) -> AnyView {
         let top = scaleLength(ins.top ?? 0, unit: ins.unit, scale: scale)
         let leading = scaleLength(ins.leading ?? 0, unit: ins.unit, scale: scale)
         let bottom = scaleLength(ins.bottom ?? 0, unit: ins.unit, scale: scale)
         let trailing = scaleLength(ins.trailing ?? 0, unit: ins.unit, scale: scale)
+        let insets = EdgeInsets(
+            top: CGFloat(top), leading: CGFloat(leading),
+            bottom: CGFloat(bottom), trailing: CGFloat(trailing)
+        )
         switch edgeInset {
-        case .padding:
-            return AnyView(v.padding(EdgeInsets(
-                top: CGFloat(top), leading: CGFloat(leading),
-                bottom: CGFloat(bottom), trailing: CGFloat(trailing)
-            )))
+        case .padding, .margin:
+            // SwiftUI 没有独立 margin modifier；在盒子外层增加透明布局间距。
+            return AnyView(v.padding(insets))
         }
     }
 }
