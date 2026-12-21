@@ -357,7 +357,7 @@ struct DynamicPerformanceSettingsView: View {
             Section {
                 Toggle("启用 AI 动态演出", isOn: $settings.aiDynamicPerformanceEnabled)
             } footer: {
-                Text("开启后，Pyramid 会在请求提示词中加入简短规则，让 AI 仅在重要剧情节点生成独立演出消息，例如获得奖励或任务完成。")
+                Text("开启后，每次请求都会附加一段简短规则（会增加少量输入 token）；演出内容只在确有重要剧情节点时生成，因此不会每轮都额外输出。关闭后不增加这部分提示词。")
             }
             Section {
                 Label("关闭时不会向 AI 注入演出规则，也不会把专用标记渲染成演出卡片。", systemImage: "info.circle")

@@ -1112,7 +1112,9 @@ private struct DynamicPerformanceCard: View {
     let title: String
     let eventBody: String
     let scale: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var appeared = false
+    @State private var shineProgress: CGFloat = -0.8
 
     private var accent: Color {
         switch type {
@@ -1147,51 +1149,100 @@ private struct DynamicPerformanceCard: View {
     var body: some View {
         HStack(alignment: .top, spacing: 12 * scale) {
             ZStack {
-                RoundedRectangle(cornerRadius: 12 * scale)
-                    .fill(accent.opacity(0.16))
+                Circle()
+                    .fill(accent.opacity(0.10))
+                    .frame(width: 48 * scale, height: 48 * scale)
+                Circle()
+                    .stroke(accent.opacity(0.24), lineWidth: 1)
                     .frame(width: 42 * scale, height: 42 * scale)
                 Image(systemName: symbol)
                     .font(.system(size: 19 * scale, weight: .semibold))
                     .foregroundStyle(accent)
+                    .scaleEffect(appeared ? 1 : 0.72)
             }
-            VStack(alignment: .leading, spacing: 5 * scale) {
-                Text(typeLabel)
-                    .font(.system(size: 9 * scale, weight: .bold, design: .rounded))
-                    .tracking(1.3)
-                    .foregroundStyle(accent)
+            VStack(alignment: .leading, spacing: 6 * scale) {
+                HStack(spacing: 6 * scale) {
+                    Text(typeLabel)
+                        .font(.system(size: 9 * scale, weight: .heavy, design: .rounded))
+                        .tracking(1.35)
+                        .foregroundStyle(accent)
+                    Spacer(minLength: 4)
+                    Text("SYSTEM")
+                        .font(.system(size: 8 * scale, weight: .bold, design: .rounded))
+                        .tracking(0.8)
+                        .foregroundStyle(accent.opacity(0.85))
+                        .padding(.horizontal, 7 * scale)
+                        .padding(.vertical, 3 * scale)
+                        .background(accent.opacity(0.10), in: Capsule())
+                }
                 Text(title)
-                    .font(.system(size: 15 * scale, weight: .bold))
+                    .font(.system(size: 16 * scale, weight: .bold))
                     .foregroundStyle(.primary)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(eventBody)
                     .font(.system(size: 13 * scale))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(2 * scale)
             }
             Spacer(minLength: 0)
         }
-        .padding(13 * scale)
+        .padding(14 * scale)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
-            RoundedRectangle(cornerRadius: 15 * scale)
+            RoundedRectangle(cornerRadius: 16 * scale)
                 .fill(
                     LinearGradient(
-                        colors: [accent.opacity(0.17), Color(.secondarySystemGroupedBackground)],
+                        colors: [
+                            accent.opacity(0.19),
+                            Color(.secondarySystemGroupedBackground).opacity(0.98),
+                            accent.opacity(0.055)
+                        ],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     )
                 )
         }
         .overlay {
-            RoundedRectangle(cornerRadius: 15 * scale)
-                .stroke(accent.opacity(appeared ? 0.55 : 0.22), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 16 * scale)
+                .stroke(
+                    LinearGradient(
+                        colors: [accent.opacity(appeared ? 0.72 : 0.22), accent.opacity(0.12)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 1
+                )
         }
-        .shadow(color: accent.opacity(appeared ? 0.16 : 0), radius: 12 * scale, y: 3 * scale)
+        .overlay {
+            GeometryReader { geometry in
+                Rectangle()
+                    .fill(
+                        LinearGradient(
+                            colors: [.clear, .white.opacity(0.22), .clear],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    .frame(width: geometry.size.width * 0.24, height: geometry.size.height * 1.4)
+                    .rotationEffect(.degrees(18))
+                    .offset(x: geometry.size.width * shineProgress)
+                    .mask(RoundedRectangle(cornerRadius: 16 * scale))
+            }
+            .allowsHitTesting(false)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 16 * scale))
+        .shadow(color: accent.opacity(appeared ? 0.18 : 0), radius: 14 * scale, y: 4 * scale)
         .opacity(appeared ? 1 : 0)
-        .scaleEffect(appeared ? 1 : 0.96)
+        .scaleEffect(appeared ? 1 : 0.965)
+        .offset(y: appeared ? 0 : 7 * scale)
         .onAppear {
-            withAnimation(.spring(response: 0.48, dampingFraction: 0.76)) {
+            withAnimation(.spring(response: 0.5, dampingFraction: 0.78)) {
                 appeared = true
+            }
+            guard !reduceMotion else { return }
+            withAnimation(.easeOut(duration: 1.05).delay(0.16)) {
+                shineProgress = 1.6
             }
         }
         .accessibilityElement(children: .combine)
