@@ -328,7 +328,14 @@ enum HTMLCSSTranspiler {
                                         element: ElementStyle,
                                         ancestors: [ElementStyle]) -> Bool {
         let normalized = selector.replacingOccurrences(of: ">", with: " > ")
-        let tokens = normalized.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        let rawTokens = normalized.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        var tokens: [String] = []
+        for token in rawTokens {
+            if token != ">", let previous = tokens.last, previous != ">" {
+                tokens.append(" ")
+            }
+            tokens.append(token)
+        }
         guard !tokens.isEmpty, tokens.count % 2 == 1 else { return false }
         guard matchesCompound(tokens[tokens.count - 1], element: element) else { return false }
 
