@@ -294,3 +294,57 @@ extension RenderNodeParserTests {
         XCTAssertTrue(tree.flattenedText.contains(input))
     }
 }
+
+
+extension RenderNodeParserTests {
+    func test29_multipleDynamicEventsKeepNarrativeOrder() {
+        let first = #"<PyramidDynamicEvent type="reward" title="获得奖励">铜币 ×20</PyramidDynamicEvent>"#
+        let second = #"<PyramidDynamicEvent type="quest" title="新任务">前往北门</PyramidDynamicEvent>"#
+        let input = "开门。\n\n\(first)\n\n老板递来地图。\n\n\(second)\n\n你收起地图。"
+
+        let tree = RenderNodeParser.parse(input)
+
+        XCTAssertEqual(tree.nodes.count, 5)
+        XCTAssertEqual(tree.nodes[0], .text("开门。\n\n"))
+        XCTAssertEqual(tree.nodes[1], .dynamicEvent(
+            type: "reward", title: "获得奖励", body: "铜币 ×20", raw: first
+        ))
+        XCTAssertEqual(tree.nodes[2], .text("\n\n老板递来地图。\n\n"))
+        XCTAssertEqual(tree.nodes[3], .dynamicEvent(
+            type: "quest", title: "新任务", body: "前往北门", raw: second
+        ))
+        XCTAssertEqual(tree.nodes[4], .text("\n\n你收起地图。"))
+    }
+
+    func test30_dynamicEventAcceptsSingleQuotedAttributesAndMultilineBody() {
+        let input = """
+        <PyramidDynamicEvent
+            type='achievement'
+            title='首次通关'>
+        你完成了第一章。
+        获得称号：初来乍到
+        </PyramidDynamicEvent>
+        """
+        let tree = RenderNodeParser.parse(input)
+
+        XCTAssertEqual(tree.nodes, [.dynamicEvent(
+            type: "achievement",
+            title: "首次通关",
+            body: "你完成了第一章。\n获得称号：初来乍到",
+            raw: input
+        )])
+    }
+
+    func test31_invalidDynamicEventAttributesPreserveWholeBlock() {
+        let input = #"<PyramidDynamicEvent type="reward">缺少标题</PyramidDynamicEvent>"#
+        let tree = RenderNodeParser.parse(input)
+        XCTAssertEqual(tree.nodes, [.text(input)])
+        XCTAssertTrue(tree.flattenedText.contains(input))
+    }
+
+    func test32_unclosedDynamicEventBetweenTextPreservesEntireMessage() {
+        let input = "前文\n<PyramidDynamicEvent type='reward' title='奖励'>未闭合的块"
+        let tree = RenderNodeParser.parse(input)
+        XCTAssertEqual(tree.nodes, [.text(input)])
+    }
+}
