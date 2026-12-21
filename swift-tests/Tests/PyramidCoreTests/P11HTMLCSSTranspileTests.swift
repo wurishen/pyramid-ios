@@ -464,4 +464,29 @@ final class P11HTMLCSSTranspileTests: XCTestCase {
         XCTAssertTrue(values.contains(.gap(12, .px)))
     }
 
+
+    /// P12：Grid 容器与列模板应被识别；尚未支持的模板细节必须保留原始值。
+    func test25_parseGridLayoutDeclarations() {
+        let style = CSSParser.parseInlineStyle(
+            "display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;"
+        )
+        XCTAssertNotNil(style)
+        let display = style?.declarations.first(where: { $0.property == "display" })
+        guard case .display(.grid) = display?.resolved else {
+            return XCTFail("expected display:grid to resolve as .grid")
+        }
+        let columns = style?.declarations.first(where: {
+            $0.property == "grid-template-columns"
+        })
+        XCTAssertEqual(columns?.value, "repeat(3, 1fr)")
+        guard case .other(let property, let value) = columns?.resolved else {
+            return XCTFail("grid template should remain losslessly available as an unsupported raw declaration")
+        }
+        XCTAssertEqual(property, "grid-template-columns")
+        XCTAssertEqual(value, "repeat(3, 1fr)")
+        XCTAssertTrue(style?.declarations.contains(where: {
+            if case .gap(10, .px) = $0.resolved { return true }
+            return false
+        }) ?? false)
+    }
 }
