@@ -9,12 +9,20 @@ struct ContentView: View {
     @ObservedObject var characters: CharacterStore
     @ObservedObject var displayRegexes: DisplayRegexStore
     @State private var showQuickSwitcher = false
-    @State private var selectedTab = 0
+    // CI UI audit only: lets the simulator capture the real Settings root without UI automation.
+    private static var uiAuditSettingsLaunch: Bool {
+        #if DEBUG
+        return ProcessInfo.processInfo.arguments.contains("--pyramid-ui-audit-settings")
+        #else
+        return false
+        #endif
+    }
+    @State private var selectedTab = ContentView.uiAuditSettingsLaunch ? 1 : 0
     // Item 8 M2：ChatView 默认就挂载（首屏就是聊天），SettingsView 在用户首次切到
     // 设置 Tab 时再挂载；之后两边都不卸载。
     // 这样启动期只跑 ChatView 的初始化路径，避免一打开就同时初始化
     // NavigationStack + CharacterListView/WorldBookView 等子页 Stub。
-    @State private var settingsMounted = false
+    @State private var settingsMounted = ContentView.uiAuditSettingsLaunch
 
     var body: some View {
         ZStack {
