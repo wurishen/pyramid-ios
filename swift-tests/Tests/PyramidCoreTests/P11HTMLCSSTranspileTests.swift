@@ -465,6 +465,20 @@ final class P11HTMLCSSTranspileTests: XCTestCase {
     }
 
 
+    /// P12：CSS margin 四值简写按 top/right/bottom/left 映射为 SwiftUI edge insets。
+    func test27_parseFourSidedMargin() {
+        let style = CSSParser.parseInlineStyle("margin: 4px 8px 12px 16px;")
+        guard let declaration = style?.declarations.first(where: { $0.property == "margin" }),
+              case .margin(let insets) = declaration.resolved else {
+            return XCTFail("expected parsed margin insets")
+        }
+        XCTAssertEqual(insets.top, 4)
+        XCTAssertEqual(insets.trailing, 8)
+        XCTAssertEqual(insets.bottom, 12)
+        XCTAssertEqual(insets.leading, 16)
+        XCTAssertEqual(insets.unit, .px)
+    }
+
     /// P12：min/max 尺寸约束在当前 IR 中以原始声明保真保存，供原生 renderer 消费。
     func test26_preservesMinMaxSizeDeclarations() {
         let style = CSSParser.parseInlineStyle(
