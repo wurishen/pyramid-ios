@@ -192,6 +192,40 @@ private struct StyledChildrenLayoutView: View {
         }
     }
 
+    /// CSS Grid 的基础列映射：支持 repeat(N, ...) 与明确列轨道列表。
+    /// auto-fit/auto-fill 和 minmax 的完整尺寸算法暂不模拟，未知语法保留在 CSS IR。
+    private var gridColumnCount: Int {
+        guard let raw = style.declarations.last(where: {
+            $0.property == "grid-template-columns"
+        })?.value else { return 2 }
+
+        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if value.hasPrefix("repeat("), let close = value.firstIndex(of: ")") {
+            let arguments = value[value.index(value.startIndex, offsetBy: 7)..<close]
+            if let comma = arguments.firstIndex(of: ",") {
+                let countText = arguments[..<comma].trimmingCharacters(in: .whitespaces)
+                if let count = Int(countText), count > 0 {
+                    return min(count, 12)
+                }
+            }
+        }
+
+        var depth = 0
+        var tracks = 0
+        var inTrack = false
+        for character in value {
+            if character == "(" { depth += 1 }
+            if character == ")" { depth = max(0, depth - 1) }
+            if character.isWhitespace && depth == 0 {
+                if inTrack { tracks += 1; inTrack = false }
+            } else {
+                inTrack = true
+            }
+        }
+        if inTrack { tracks += 1 }
+        return min(max(tracks, 1), 12)
+    }
+
     private var isRow: Bool {
         direction == .row || direction == .rowReverse
     }
@@ -206,7 +240,21 @@ private struct StyledChildrenLayoutView: View {
 
     var body: some View {
         Group {
-            if display == .flex {
+            if display == .grid {
+                LazyVGrid(
+                    columns: Array(
+                        repeating: GridItem(.flexible(), spacing: gap),
+                        count: gridColumnCount
+                    ),
+                    alignment: .leading,
+                    spacing: gap
+                ) {
+                    ForEach(Array(children.enumerated()), id: \.offset) { _, child in
+                        child
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else if display == .flex {
                 if isRow {
                     HStack(alignment: rowAlignment, spacing: distributed ? 0 : gap) {
                         axisContent
