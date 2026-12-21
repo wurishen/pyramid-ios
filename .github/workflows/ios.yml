@@ -12,7 +12,7 @@ on:
 
 jobs:
   lint:
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
 
@@ -28,7 +28,7 @@ jobs:
       - name: Install SwiftLint
         # 从 SwiftLint 官方 GitHub Release 下载官方 macOS pkg 安装包，
         # 避开 Homebrew `aws/tap` 未被信任导致 `brew install swiftlint` 失败的坑
-        # （macos-14 runner 上默认要求所有 tap 显式 trust，未 trust 的 tap 会被忽略）。
+        # （macos-15 runner 上默认要求所有 tap 显式 trust，未 trust 的 tap 会被忽略）。
         # 锁版本 0.65.0；如需升级，更新 SWIFTLINT_VERSION 与本地 `.swiftlint.yml` 同步即可。
         # ⚠️ SwiftLint release 的 asset 命名容易误导：`.arm64.zip` / `.amd64.zip`
         # 都是 **Windows** 平台（PE/EXE）；`portable_swiftlint.zip` 是 JVM 类文件
@@ -71,7 +71,7 @@ jobs:
           retention-days: 7
 
   build:
-    runs-on: macos-14
+    runs-on: macos-15
     permissions:
       contents: write
     steps:
@@ -112,7 +112,7 @@ jobs:
 
       - name: Simulator tests (only if PyramidTests target exists)
         run: |
-          # 直接 grep pbxproj，避免 xcodebuild -list 在 macOS-14 + Xcode 16 上偶发的
+          # 直接 grep pbxproj，避免 xcodebuild -list 在 macOS-15 + Xcode 16 上偶发的
           # `-[__NSArrayM setScheme:]: unrecognized selector` 崩溃。
           if grep -q 'PyramidTests \*/ = {' Pyramid.xcodeproj/project.pbxproj; then
             xcodebuild -project Pyramid.xcodeproj -scheme Pyramid \
@@ -127,7 +127,7 @@ jobs:
           fi
 
   release:
-    runs-on: macos-14
+    runs-on: macos-15
     needs: build
     permissions:
       contents: write
