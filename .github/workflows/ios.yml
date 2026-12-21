@@ -116,20 +116,11 @@ jobs:
           set -euo pipefail
           APP_PATH=$(find ~/Library/Developer/Xcode/DerivedData -path '*/Build/Products/Debug-iphonesimulator/Pyramid.app' -print -quit)
           test -n "$APP_PATH"
-          # Prefer the user's iPhone 11-sized device for layout review.
-          # Fall back only when that simulator is not installed on the runner.
+          # Use the first available iPhone simulator; UI audit is not tied to a device size.
           DEVICE_LIST=$(xcrun simctl list devices available)
-          DEVICE_UDID=$(printf '%s\n' "$DEVICE_LIST" | awk -F '[()]' '/iPhone 11 \(/ {print $2; exit}')
-          if [ -z "$DEVICE_UDID" ]; then
-            echo "::warning::iPhone 11 simulator unavailable; falling back to iPhone 16 Pro."
-            DEVICE_UDID=$(printf '%s\n' "$DEVICE_LIST" | awk -F '[()]' '/iPhone 16 Pro \(/ {print $2; exit}')
-          fi
-          if [ -z "$DEVICE_UDID" ]; then
-            DEVICE_UDID=$(printf '%s\n' "$DEVICE_LIST" | awk -F '[()]' '/iPhone 16 \(/ {print $2; exit}')
-          fi
+          DEVICE_UDID=$(printf '%s\n' "$DEVICE_LIST" | awk -F '[()]' '/iPhone/ {print $2; exit}')
           test -n "$DEVICE_UDID"
-          DEVICE_NAME=$(printf '%s\n' "$DEVICE_LIST" | awk -F '[()]' -v id="$DEVICE_UDID" 'index($2, id) {print $1; exit}' | xargs)
-          echo "UI audit simulator: $DEVICE_NAME ($DEVICE_UDID)"
+          echo "UI audit simulator selected (no device-size targeting)."
           xcrun simctl boot "$DEVICE_UDID" 2>/dev/null || true
           xcrun simctl bootstatus "$DEVICE_UDID" -b
           xcrun simctl install "$DEVICE_UDID" "$APP_PATH"
