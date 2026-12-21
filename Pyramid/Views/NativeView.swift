@@ -47,6 +47,14 @@ private struct NativeAnimationScope: View {
                                   initialTree: store.raw(forSession: sessionId))
                 subscribeIfNeeded()
             }
+            .onChange(of: node) { updatedNode in
+                coordinator.watch(NativeIRAnimationPlanner.collect(in: updatedNode),
+                                  initialTree: store.raw(forSession: sessionId))
+            }
+            .onChange(of: sessionId) { updatedSessionId in
+                coordinator.watch(NativeIRAnimationPlanner.collect(in: node),
+                                  initialTree: store.raw(forSession: updatedSessionId))
+            }
     }
 
     private func subscribeIfNeeded() {
