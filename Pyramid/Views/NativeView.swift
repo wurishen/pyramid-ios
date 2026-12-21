@@ -99,17 +99,17 @@ private struct NodeRenderer: View {
                                             coordinator: coordinator,
                                             scale: scale))
         case .styledContainer(let tag, let classNames, let style, let children):
-            // P11: CSS-aware 容器 —— StyledContainerView 把 CSS 声明翻译成 SwiftUI modifier。
-            return AnyView(StyledContainerView(tag: tag, classNames: classNames, style: style, scale: scale) {
-                VStack(alignment: .leading, spacing: 6 * scale) {
-                    ForEach(Array(NativeIRAnimationPlanner.group(children).enumerated()), id: \.offset) { _, group in
-                        NatAnimGroupView(group: group,
+            // P12: CSS display:flex / direction / gap / alignment → 原生 HStack/VStack。
+            let groups = NativeIRAnimationPlanner.group(children)
+            let childViews = groups.map { group in
+                AnyView(NatAnimGroupView(group: group,
                                          variableStore: variableStore,
                                          sessionId: sessionId,
                                          coordinator: coordinator,
-                                         scale: scale)
-                    }
-                }
+                                         scale: scale))
+            }
+            return AnyView(StyledContainerView(tag: tag, classNames: classNames, style: style, scale: scale) {
+                StyledChildrenLayoutView(children: childViews, style: style, scale: scale)
             })
         case .boundText(let segments):
             let text = MacroRenderer.render(segments: segments, tree: currentTree)
@@ -154,6 +154,150 @@ private struct NodeRenderer: View {
             // 与 MessageCard 的 htmlAnimation 处理同构 —— EmptyView + 保真标注。
             return AnyView(EmptyView().modifier(AnimationSidecarModifier(anim: anim)))
         }
+    }
+}
+
+// MARK: - CSS flex layout
+/// 用 SwiftUI 原生布局呈现常见 CSS flex 容器；不依赖 WebView 或浏览器布局。
+private struct StyledChildrenLayoutView: View {
+    let children: [AnyView]
+    let style: CSSStyleDeclaration
+    let scale: CGFloat
+
+    private var display: CSSDisplay? {
+        firstValue { if case .display(let value) = $0 { return value }; return nil }
+    }
+
+    private var direction: CSSFlexDirection {
+        firstValue { if case .flexDirection(let value) = $0 { return value }; return nil } ?? .column
+    }
+
+    private var justify: CSSJustify {
+        firstValue { if case .justifyContent(let value) = $0 { return value }; return nil } ?? .flexStart
+    }
+
+    private var align: CSSAlign {
+        firstValue { if case .alignItems(let value) = $0 { return value }; return nil } ?? .stretch
+    }
+
+    private var gap: CGFloat {
+        guard let pair: (Double, CSSLengthUnit) = firstValue({
+            if case .gap(let value, let unit) = $0 { return (value, unit) }; return nil
+        }) else { return 6 * scale }
+        switch pair.1 {
+        case .px, .none: return CGFloat(pair.0) * scale
+        case .pt: return CGFloat(pair.0) * 1.25 * scale
+        case .em, .rem: return CGFloat(pair.0) * 14 * scale
+        case .percent: return 0
+        }
+    }
+
+    private var isRow: Bool {
+        direction == .row || direction == .rowReverse
+    }
+
+    private var isReversed: Bool {
+        direction == .rowReverse || direction == .columnReverse
+    }
+
+    private var orderedChildren: [AnyView] {
+        isReversed ? Array(children.reversed()) : children
+    }
+
+    var body: some View {
+        Group {
+            if display == .flex {
+                if isRow {
+                    HStack(alignment: rowAlignment, spacing: distributed ? 0 : gap) {
+                        axisContent
+                    }
+                    .frame(maxWidth: .infinity, alignment: rowFrameAlignment)
+                } else {
+                    VStack(alignment: columnAlignment, spacing: distributed ? 0 : gap) {
+                        axisContent
+                    }
+                    .frame(maxWidth: .infinity, alignment: columnFrameAlignment)
+                }
+            } else {
+                VStack(alignment: .leading, spacing: gap) {
+                    ForEach(Array(children.enumerated()), id: \.offset) { _, child in
+                        child
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var axisContent: some View {
+        if justify == .flexEnd || justify == .center || justify == .spaceAround || justify == .spaceEvenly {
+            Spacer(minLength: 0)
+        }
+
+        ForEach(Array(orderedChildren.enumerated()), id: \.offset) { index, child in
+            if isRow && align == .stretch {
+                child.frame(maxHeight: .infinity)
+            } else if !isRow && align == .stretch {
+                child.frame(maxWidth: .infinity)
+            } else {
+                child
+            }
+
+            if justify == .spaceBetween || justify == .spaceAround || justify == .spaceEvenly,
+               index < orderedChildren.count - 1 {
+                Spacer(minLength: 0)
+            }
+        }
+
+        if justify == .center || justify == .spaceAround || justify == .spaceEvenly {
+            Spacer(minLength: 0)
+        }
+    }
+
+    private var distributed: Bool {
+        justify == .spaceBetween || justify == .spaceAround || justify == .spaceEvenly
+    }
+
+    private var rowAlignment: VerticalAlignment {
+        switch align {
+        case .flexStart: return .top
+        case .flexEnd: return .bottom
+        case .center, .stretch: return .center
+        case .baseline: return .firstTextBaseline
+        }
+    }
+
+    private var columnAlignment: HorizontalAlignment {
+        switch align {
+        case .flexStart: return .leading
+        case .flexEnd: return .trailing
+        case .center, .stretch, .baseline: return .center
+        }
+    }
+
+    private var rowFrameAlignment: Alignment {
+        switch justify {
+        case .flexEnd: return .trailing
+        case .center: return .center
+        default: return .leading
+        }
+    }
+
+    private var columnFrameAlignment: Alignment {
+        switch align {
+        case .flexEnd: return .trailing
+        case .center: return .center
+        default: return .leading
+        }
+    }
+
+    private func firstValue<T>(_ resolve: (CSSResolvedValue) -> T?) -> T? {
+        for declaration in style.declarations {
+            if let resolved = declaration.resolved, let value = resolve(resolved) {
+                return value
+            }
+        }
+        return nil
     }
 }
 
