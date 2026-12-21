@@ -202,6 +202,22 @@ struct RenderInspectorView: View {
             .padding(8)
             .background(Color(.systemGray6))
             .clipShape(RoundedRectangle(cornerRadius: 6))
+        case let .dynamicEvent(type, title, eventBody, raw):
+            VStack(alignment: .leading, spacing: 2) {
+                Text("[\(idx)] .dynamicEvent · \(type)").font(.caption.weight(.medium))
+                Text(title).font(.caption)
+                Text(eventBody.isEmpty ? "(空)" : eventBody)
+                    .font(.system(.caption, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                Text(raw)
+                    .font(.system(.caption2, design: .monospaced))
+                    .foregroundStyle(.tertiary)
+                    .lineLimit(3)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(8)
+            .background(Color(.systemGray6))
+            .clipShape(RoundedRectangle(cornerRadius: 6))
         case let .statusFields(fields):
             VStack(alignment: .leading, spacing: 2) {
                 Text("[\(idx)] .statusFields (\(fields.count) 字段)").font(.caption.weight(.medium))
