@@ -116,9 +116,9 @@ jobs:
           set -euo pipefail
           APP_PATH=$(find ~/Library/Developer/Xcode/DerivedData -path '*/Build/Products/Debug-iphonesimulator/Pyramid.app' -print -quit)
           test -n "$APP_PATH"
-          DEVICE_UDID=$(xcrun simctl list devices available | awk -F '[()]' '/iPhone 16 Pro \\(/ {print $2; exit}')
+          DEVICE_UDID=$(xcrun simctl list devices available | awk -F '[()]' '/iPhone 16 Pro/ {print $2; exit}')
           if [ -z "$DEVICE_UDID" ]; then
-            DEVICE_UDID=$(xcrun simctl list devices available | awk -F '[()]' '/iPhone 16 \\(/ {print $2; exit}')
+            DEVICE_UDID=$(xcrun simctl list devices available | awk -F '[()]' '/iPhone 16/ {print $2; exit}')
           fi
           test -n "$DEVICE_UDID"
           xcrun simctl boot "$DEVICE_UDID" 2>/dev/null || true
