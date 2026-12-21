@@ -392,11 +392,13 @@ final class P11HTMLCSSTranspileTests: XCTestCase {
         let html = """
         <style>
         .panel .value { color: red; }
+        .panel > .direct { color: blue; }
         </style>
         <div class="panel">
           <section>
             <span class="value">nested value</span>
           </section>
+          <span class="direct">direct value</span>
         </div>
         """
         let nodes = HTMLCSSTranspiler.transpile(html)
@@ -416,6 +418,13 @@ final class P11HTMLCSSTranspileTests: XCTestCase {
             return XCTFail("descendant selector should style .value")
         }
         XCTAssertTrue(style.declarations.contains(where: { $0.property == "color" && $0.value == "red" }))
+        guard let direct = panelChildren.first(where: {
+            if case .htmlStyled(_, let classes, _, _) = $0 { return classes.contains("direct") }
+            return false
+        }), case .htmlStyled(_, _, let directStyle, _) = direct else {
+            return XCTFail("child selector should style .direct")
+        }
+        XCTAssertTrue(directStyle.declarations.contains(where: { $0.property == "color" && $0.value == "blue" }))
     }
 
     /// CSS specificity 高于源码先后顺序；ID 选择器高于 class，inline style 最后覆盖。
@@ -425,16 +434,20 @@ final class P11HTMLCSSTranspileTests: XCTestCase {
         .box { color: red; }
         div { color: blue; }
         #target { color: green; }
+        #inline { color: green; }
         </style>
-        <div id="target" class="box" style="color: purple;">content</div>
+        <div class="box">class wins over later tag rule</div>
+        <div id="target" class="box">ID wins over class rule</div>
+        <div id="inline" class="box" style="color: purple;">inline wins</div>
         """
         let nodes = HTMLCSSTranspiler.transpile(html)
-        guard let first = nodes.first, case .htmlStyled(_, _, let style, _) = first else {
-            return XCTFail("expected styled div")
+        let styled = nodes.compactMap { node -> CSSStyleDeclaration? in
+            if case .htmlStyled(_, _, let style, _) = node { return style }
+            return nil
         }
-        let colors = style.declarations.filter { $0.property == "color" }
-        XCTAssertEqual(colors.count, 1)
-        XCTAssertEqual(colors.first?.value, "purple")
+        XCTAssertEqual(styled.count, 3)
+        let colors = styled.map { $0.declarations.first(where: { $0.property == "color" })?.value }
+        XCTAssertEqual(colors, ["red", "green", "purple"])
     }
 
 }
