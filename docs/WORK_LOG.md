@@ -128,3 +128,20 @@ Pyramid 是原生 iOS 酒馆客户端，界面和渲染以 SwiftUI 为主。
 - 修改 `.github/workflows/ios.yml`：UI 截图优先选择 iPhone 11 模拟器；只有 runner 未安装该设备时才回退到 iPhone 16 Pro / iPhone 16，并在日志中输出实际设备名称和 UDID。
 - 代码/配置提交：`fb04e47374734fbcf91a6b7441ca60b6e492fce9`。
 - 本次提交触发的 Actions 尚待完成；是否成功识别并启动 iPhone 11，必须以该 run 的实际日志为准。
+
+
+### 2026-12-21 — 扩展 DEBUG UI audit 页面入口
+
+- 为模拟器 UI audit 增加仅 DEBUG 构建可用的启动路由，避免依赖人工点按导航：
+  - 设置子页：用户、角色卡、API、世界书设置、世界书条目管理、预设、正则、渲染、AI 动态演出、上下文、界面、数据、关于。
+  - 聊天相关：会话列表 sheet、快速切换浮层。
+- `SettingsView` 根据 DEBUG 启动参数直接展示目标页面；正式产品不增加新的可见入口或功能按钮。
+- `ios.yml` 现在尝试为聊天首页、设置首页、上述主要设置页、会话列表和快速切换浮层逐页截图。当前仍是空白数据状态，角色卡/世界书/预设列表会先验证空状态；真实数据项、编辑器、键盘和更多弹窗仍需后续覆盖。
+- 相关代码/配置提交（按提交顺序）：
+  - `2921433cb05c75a3a6891aaba5bb1497250b41e1` — ContentView 解析 DEBUG 路由并传入 SettingsView。
+  - `8679409d02cc2331b47a591b2f1c4864366119db` — SettingsView 增加各主要设置页的 DEBUG 直达路由。
+  - `bbc1a4b7887847f743a34b1cfe6c78a6d10582be` — ChatView 支持 DEBUG 直接打开会话列表。
+  - `04a0607a5436a8dbcaab5b16b865d1cd6902bf11` — CI 扩展为多页面截图。
+  - `349dce41c4106f1c5b18dfb5629f5a3276efe0fc` — 调整 SettingsView 审查分支缩进。
+- 验证状态：提交后 GitHub Actions 已排队/运行；本记录写入时尚未取得最终 build/lint 结果，不能宣称编译通过。
+- 本轮截图目标设备优先级也已改为 iPhone 11；对应配置提交 `fb04e47374734fbcf91a6b7441ca60b6e492fce9`，需从新 run 日志确认 runner 是否确实提供 iPhone 11 模拟器。
