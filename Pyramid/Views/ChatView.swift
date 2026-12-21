@@ -9,7 +9,13 @@ struct ChatView: View {
     @ObservedObject var presets: PresetStore
     @ObservedObject var characters: CharacterStore
     @ObservedObject var displayRegexes: DisplayRegexStore
-    @State private var showSessions = false
+    @State private var showSessions = {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("--pyramid-ui-audit-sessions")
+        #else
+        false
+        #endif
+    }()
     @State private var editingMessage: ChatMessage?
     @State private var messageToDelete: ChatMessage?
     @State private var regenerateMessage: ChatMessage?
