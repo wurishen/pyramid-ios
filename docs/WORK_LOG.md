@@ -145,3 +145,10 @@ Pyramid 是原生 iOS 酒馆客户端，界面和渲染以 SwiftUI 为主。
   - `349dce41c4106f1c5b18dfb5629f5a3276efe0fc` — 调整 SettingsView 审查分支缩进。
 - 验证状态：提交后 GitHub Actions 已排队/运行；本记录写入时尚未取得最终 build/lint 结果，不能宣称编译通过。
 - 本轮截图目标设备优先级也已改为 iPhone 11；对应配置提交 `fb04e47374734fbcf91a6b7441ca60b6e492fce9`，需从新 run 日志确认 runner 是否确实提供 iPhone 11 模拟器。
+
+
+### 2026-12-21 — Android 文档同步状态
+
+- 工作日志等 `docs/**` 更新触发了 `Sync docs to Android` workflow，但该 workflow 的 Android 仓库 checkout 连续失败，日志明确返回 `Bad credentials`。
+- 失败 run：`50726794108`、`50726868896`、`50726936301`。这不是 iOS 编译失败；问题在 `ANDROID_SYNC_TOKEN` 对目标 Android 仓库的认证权限/有效性。
+- 当前无法从本会话读取或修改 GitHub Actions Secret。需要仓库所有者在 GitHub 仓库设置中更新 `ANDROID_SYNC_TOKEN`，并确认它对 `wurishen/pyramid-android` 有写权限。iOS 主仓库的 `main` 提交不受此同步失败影响。
