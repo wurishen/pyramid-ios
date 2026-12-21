@@ -10,10 +10,15 @@ struct SettingsView: View {
     @ObservedObject var presets: PresetStore
     @ObservedObject var characters: CharacterStore
     @ObservedObject var displayRegexes: DisplayRegexStore
+    /// DEBUG-only direct destination for simulator UI auditing.
+    var auditRoute: String? = nil
 
     var body: some View {
         NavigationStack {
-            List {
+            if let auditRoute {
+                auditDestination(for: auditRoute)
+            } else {
+                List {
                 Section {
                     NavigationLink {
                         UserSettingsView(settings: settings)
@@ -105,6 +110,68 @@ struct SettingsView: View {
             .listStyle(.insetGrouped)
             .navigationTitle("设置")
             .navigationBarTitleDisplayMode(.inline)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func auditDestination(for route: String) -> some View {
+        switch route {
+        case "user":
+            UserSettingsView(settings: settings)
+        case "characters":
+            CharacterListView(
+                store: characters,
+                worldBook: worldBook,
+                displayRegexes: displayRegexes,
+                settings: settings
+            )
+        case "api":
+            APIConfigView(settings: settings)
+        case "worldbook-settings":
+            WorldBookSettingsView(
+                worldBook: worldBook,
+                settings: settings,
+                characters: characters
+            )
+        case "worldbook":
+            WorldBookView(
+                store: worldBook,
+                settings: settings,
+                characters: characters
+            )
+        case "presets":
+            PresetListView(
+                store: presets,
+                worldBook: worldBook,
+                displayRegexes: displayRegexes
+            )
+        case "regex":
+            DisplayRegexListView(store: displayRegexes)
+        case "rendering":
+            DisplaySettingsView(settings: settings)
+        case "dynamic-performance":
+            DynamicPerformanceSettingsView(settings: settings)
+        case "context":
+            ContextSettingsView(settings: settings)
+        case "interface":
+            InterfaceSettingsView(settings: settings)
+        case "data":
+            DataManagementView(
+                settings: settings,
+                store: store,
+                characters: characters,
+                worldBook: worldBook,
+                presets: presets
+            )
+        case "about":
+            AboutView()
+        default:
+            ContentUnavailableView(
+                "未知审查页面",
+                systemImage: "questionmark.folder",
+                description: Text("未识别的 UI audit route：\\(route)")
+            )
         }
     }
 }
