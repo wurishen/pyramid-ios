@@ -112,4 +112,4 @@ Pyramid 是原生 iOS 酒馆客户端，界面和渲染以 SwiftUI 为主。
 - 初始记录基于已核对的 `main` HEAD `6c44d165`、`README.md`、`docs/SPEC.md`、`docs/KNOWN_ISSUES.md`、`Pyramid/AppSettings.swift` 和 `.github/workflows/ios.yml`。
 - 核实最新 Actions run `50725736554` 的 lint/build/release 全部成功，并核实 UI audit、unsigned archive、IPA 三个 artifacts 存在。
 - 本次只建立交接文档；尚未下载/查看截图，未进行 UI 视觉验收，也未进行真机安装验收。
-- 本文档提交 SHA：待提交后补记。
+- 初始工作日志创建提交：`f2db866422bfb9cac5fd60da7873116dc88cb41f`（随后本次记录补充提交继续更新该文件）。
