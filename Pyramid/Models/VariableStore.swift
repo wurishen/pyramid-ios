@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import Combine
 
 /// 单条「扁平化」变量条目，用于 UI 列表渲染。
 /// 来自 VariableStore 把嵌套 JSON 树按 JSON Pointer 路径拍扁的结果。
@@ -9,6 +10,12 @@ struct VariableEntry: Identifiable, Equatable, Sendable {
     /// 显示值（字符串 / 数字 / 布尔 → 文字）。
     var displayValue: String
     var id: String { path }
+}
+
+/// 一次成功的变量树变更快照。携带不可变的新树，避免异步读取时丢失中间更新。
+struct VariableStoreChange {
+    let sessionId: UUID
+    let tree: JSONValue
 }
 
 /// 每会话一份的 MVU 变量存储。
@@ -23,6 +30,8 @@ struct VariableEntry: Identifiable, Equatable, Sendable {
 final class VariableStore: ObservableObject {
     /// sessionId → 该会话的 JSON 树（顶层是 `.object`）。
     @Published private var stores: [UUID: JSONValue] = [:]
+    /// 写入完成后同步发出不可变快照，供动画协调器逐次消费。
+    let didChange = PassthroughSubject<VariableStoreChange, Never>()
 
     init() {
         load()
@@ -33,8 +42,10 @@ final class VariableStore: ObservableObject {
     /// 该会话首次被请求 seed → 写入 initData；已有值 → 跳过（避免后续 patch 被覆盖）。
     func seedIfEmpty(sessionId: UUID, initData: [String: JSONValue]?) {
         guard stores[sessionId] == nil else { return }
-        stores[sessionId] = .object(initData ?? [:])
+        let tree = JSONValue.object(initData ?? [:])
+        stores[sessionId] = tree
         save()
+        didChange.send(VariableStoreChange(sessionId: sessionId, tree: tree))
     }
 
     // MARK: - Patch 应用
@@ -43,17 +54,11 @@ final class VariableStore: ObservableObject {
     /// - Returns: 应用成功的 op 数量（私有 `_` path 计入 skip）。
     @discardableResult
     func apply(_ patches: [JSONPatchOperation], to sessionId: UUID) throws -> Int {
-        var tree: JSONValue
-        if let existing = stores[sessionId] {
-            tree = existing
-        } else {
-            // 没种子过 → 视作空 object，避免 patch 找不到根失败。
-            tree = .object([:])
-            stores[sessionId] = tree
-        }
+        var tree = stores[sessionId] ?? .object([:])
         let count = try JSONPatchApplier.apply(patches, to: &tree)
         stores[sessionId] = tree
         save()
+        didChange.send(VariableStoreChange(sessionId: sessionId, tree: tree))
         return count
     }
 
@@ -69,12 +74,17 @@ final class VariableStore: ObservableObject {
     func removeSession(_ sessionId: UUID) {
         guard stores.removeValue(forKey: sessionId) != nil else { return }
         save()
+        didChange.send(VariableStoreChange(sessionId: sessionId, tree: .object([:])))
     }
 
     func removeAll() {
         guard !stores.isEmpty else { return }
+        let removedSessionIds = Array(stores.keys)
         stores.removeAll()
         save()
+        for sessionId in removedSessionIds {
+            didChange.send(VariableStoreChange(sessionId: sessionId, tree: .object([:])))
+        }
     }
 
     // MARK: - 持久化
