@@ -137,10 +137,33 @@ jobs:
           xcrun simctl launch "$DEVICE_UDID" com.pyramid.ios
           sleep 3
           xcrun simctl io "$DEVICE_UDID" screenshot "$RUNNER_TEMP/ui-audit/01-chat.png"
+
           xcrun simctl terminate "$DEVICE_UDID" com.pyramid.ios || true
           xcrun simctl launch "$DEVICE_UDID" com.pyramid.ios --pyramid-ui-audit-settings
-          sleep 3
+          sleep 2
           xcrun simctl io "$DEVICE_UDID" screenshot "$RUNNER_TEMP/ui-audit/02-settings.png"
+
+          # Capture every major Settings destination using DEBUG-only launch routes.
+          ROUTES="user characters api worldbook-settings worldbook presets regex rendering dynamic-performance context interface data about"
+          INDEX=3
+          for ROUTE in $ROUTES; do
+            xcrun simctl terminate "$DEVICE_UDID" com.pyramid.ios || true
+            xcrun simctl launch "$DEVICE_UDID" com.pyramid.ios "--pyramid-ui-audit-route=$ROUTE"
+            sleep 2
+            printf -v SCREENSHOT_NAME "%02d-settings-%s.png" "$INDEX" "$ROUTE"
+            xcrun simctl io "$DEVICE_UDID" screenshot "$RUNNER_TEMP/ui-audit/$SCREENSHOT_NAME"
+            INDEX=$((INDEX + 1))
+          done
+
+          # Capture the session list sheet and quick-switcher overlay.
+          xcrun simctl terminate "$DEVICE_UDID" com.pyramid.ios || true
+          xcrun simctl launch "$DEVICE_UDID" com.pyramid.ios --pyramid-ui-audit-sessions
+          sleep 2
+          xcrun simctl io "$DEVICE_UDID" screenshot "$RUNNER_TEMP/ui-audit/16-session-list.png"
+          xcrun simctl terminate "$DEVICE_UDID" com.pyramid.ios || true
+          xcrun simctl launch "$DEVICE_UDID" com.pyramid.ios --pyramid-ui-audit-quick-switcher
+          sleep 2
+          xcrun simctl io "$DEVICE_UDID" screenshot "$RUNNER_TEMP/ui-audit/17-quick-switcher.png"
       - name: Upload simulator UI screenshots
         if: success()
         uses: actions/upload-artifact@v4
