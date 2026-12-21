@@ -480,7 +480,7 @@ final class P11HTMLCSSTranspileTests: XCTestCase {
             let declaration = style?.declarations.first(where: { $0.property == property })
             XCTAssertEqual(declaration?.value, value)
             guard case .other(let rawProperty, let rawValue) = declaration?.resolved else {
-                return XCTFail("\\(property) must remain losslessly available until promoted to a typed IR case")
+                return XCTFail("\(property) must remain losslessly available until promoted to a typed IR case")
             }
             XCTAssertEqual(rawProperty, property)
             XCTAssertEqual(rawValue, value)
