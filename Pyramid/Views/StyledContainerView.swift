@@ -120,10 +120,30 @@ private struct StyledContainerModifier: ViewModifier {
 
         // 10. width / height
         if let w = widthValue {
-            v = v.frame(width: CGFloat(scaleLength(w.0, unit: w.1, scale: scale))).anyView()
+            let width = CGFloat(scaleLength(w.0, unit: w.1, scale: scale))
+            let minWidth = lengthValue(for: "min-width")
+            let maxWidth = lengthValue(for: "max-width")
+            v = v.frame(width: clamped(width, minimum: minWidth, maximum: maxWidth)).anyView()
         }
         if let h = heightValue {
-            v = v.frame(height: CGFloat(scaleLength(h.0, unit: h.1, scale: scale))).anyView()
+            let height = CGFloat(scaleLength(h.0, unit: h.1, scale: scale))
+            let minHeight = lengthValue(for: "min-height")
+            let maxHeight = lengthValue(for: "max-height")
+            v = v.frame(height: clamped(height, minimum: minHeight, maximum: maxHeight)).anyView()
+        }
+
+        // CSS constraints also apply when width/height are auto (no fixed dimension).
+        let minWidth = lengthValue(for: "min-width")
+        let maxWidth = lengthValue(for: "max-width")
+        let minHeight = lengthValue(for: "min-height")
+        let maxHeight = lengthValue(for: "max-height")
+        if widthValue == nil || heightValue == nil {
+            v = v.frame(
+                minWidth: widthValue == nil ? minWidth : nil,
+                maxWidth: widthValue == nil ? maxWidth : nil,
+                minHeight: heightValue == nil ? minHeight : nil,
+                maxHeight: heightValue == nil ? maxHeight : nil
+            ).anyView()
         }
 
         // 11. overflow
@@ -259,6 +279,35 @@ private struct StyledContainerModifier: ViewModifier {
         for d in style.declarations {
             if case .backgroundGradient(let stops) = d.resolved { return stops }
         }
+        return nil
+    }
+
+    /// Length-valued declarations not yet represented by a dedicated IR case are
+    /// intentionally read from their losslessly retained raw declaration.
+    private func lengthValue(for property: String) -> CGFloat? {
+        guard let declaration = style.declarations.last(where: { $0.property == property }),
+              let (number, unit) = parseCSSLength(declaration.value) else { return nil }
+        return CGFloat(scaleLength(number, unit: unit, scale: scale))
+    }
+
+    private func clamped(_ value: CGFloat, minimum: CGFloat?, maximum: CGFloat?) -> CGFloat {
+        var result = value
+        if let minimum { result = max(result, minimum) }
+        if let maximum { result = min(result, maximum) }
+        return result
+    }
+
+    private func parseCSSLength(_ raw: String) -> (Double, CSSLengthUnit)? {
+        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let units: [(String, CSSLengthUnit)] = [
+            ("rem", .rem), ("px", .px), ("pt", .pt), ("em", .em), ("%", .percent)
+        ]
+        for (suffix, unit) in units where value.hasSuffix(suffix) {
+            let number = String(value.dropLast(suffix.count))
+            guard let parsed = Double(number) else { return nil }
+            return (parsed, unit)
+        }
+        if let number = Double(value) { return (number, .none) }
         return nil
     }
 
