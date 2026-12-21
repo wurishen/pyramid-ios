@@ -88,11 +88,10 @@ final class AnimationTriggerCoordinator: ObservableObject {
         for anim in animations {
             switch anim.trigger {
             case .onPathChange(let path):
-                if pathTokens[path] == nil {
-                    pathTokens[path] = 0
-                    // 缺失路径归一成 .null —— 「不存在 → 仍不存在」不算变化。
-                    lastPathValues[path] = reader.value(at: path, in: initialTree) ?? .null
-                }
+                if pathTokens[path] == nil { pathTokens[path] = 0 }
+                // 每次重新挂载/切换消息或会话都以当前树重置快照，避免旧会话值
+                // 被误判成新会话的首次变量变化；已有 token 计数不清零。
+                lastPathValues[path] = reader.value(at: path, in: initialTree) ?? .null
             case .onAction(let key):
                 if actionTokens[key] == nil { actionTokens[key] = 0 }
             case .onAppear, .onDisappear:
