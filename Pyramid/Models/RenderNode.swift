@@ -35,6 +35,9 @@ enum RenderNode: Equatable, Sendable {
     case statusPlaceholder(statData: JSONValue)
     /// 变量更新摘要：一条 UI 折叠组，列出本次 apply 的 patch 数与受影响的 path。
     case variableUpdate(summary: VariableUpdateSummary)
+    /// AI 动态演出：由专用 PyramidDynamicEvent 标记生成的独立原生演出卡片。
+    /// raw 用于功能关闭时原样显示，避免隐藏或篡改模型输出。
+    case dynamicEvent(type: String, title: String, body: String, raw: String)
     /// 通用 `<status>` 面板：模型原始输出里任意 key/value 字段。
     case statusFields([StatusField])
     /// P6 deferred 显示层产物：角色卡 Regex Script 替换结果中无法安全原生转换的部分
@@ -128,6 +131,8 @@ struct RenderTree: Equatable, Sendable {
                 return s
             case let .deferredResidual(r):
                 return r.replacement
+            case let .dynamicEvent(_, _, _, raw):
+                return raw
             default:
                 return nil
             }

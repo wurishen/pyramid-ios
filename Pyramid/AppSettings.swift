@@ -33,6 +33,9 @@ final class AppSettings: ObservableObject {
     /// 若与 userName 不同，可显式指定对 AI 看到的用户名；为空则用 userName。
     @AppStorage("userDisplayName") var userDisplayName = ""
 
+    // AI 动态演出：仅在用户主动开启时，向请求提示词追加轻量演出协议。
+    @AppStorage("aiDynamicPerformanceEnabled") var aiDynamicPerformanceEnabled = false
+
     // 渲染管线
     /// 全局「启用 Markdown 渲染」开关。预设未自覆盖时生效。
     @AppStorage("enableMarkdown") var enableMarkdown = true

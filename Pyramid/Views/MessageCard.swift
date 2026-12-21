@@ -196,6 +196,12 @@ struct MessageCard: View {
             // 单独 .scaleEffect 而不是改内部字面量，让面板整体放大。
             StatusView(hp: hp, affection: affection)
                 .scaleEffect(scale, anchor: .topLeading)
+        case let .dynamicEvent(type, title, body, raw):
+            if settings.aiDynamicPerformanceEnabled {
+                DynamicPerformanceCard(type: type, title: title, body: body, scale: scale)
+            } else {
+                textNodeView(raw, scale: scale)
+            }
         case let .statusFields(fields):
             // 通用 `<status>` 面板：HP / 好感度 / 金币 / 饱腹 等任意字段。HP 沿用颜色梯度。
             StatusFieldsView(fields: fields, scale: scale)
@@ -1097,5 +1103,97 @@ struct HTMLExternalResourceView: View {
                     .textSelection(.enabled)
             }
         }
+    }
+}
+
+/// Pyramid 自己的剧情演出节点：纯 SwiftUI 呈现，不执行模型输出中的网页代码。
+private struct DynamicPerformanceCard: View {
+    let type: String
+    let title: String
+    let body: String
+    let scale: CGFloat
+    @State private var appeared = false
+
+    private var accent: Color {
+        switch type {
+        case "reward": return .orange
+        case "achievement": return .yellow
+        case "quest": return .cyan
+        case "warning": return .red
+        default: return .purple
+        }
+    }
+
+    private var symbol: String {
+        switch type {
+        case "reward": return "gift.fill"
+        case "achievement": return "trophy.fill"
+        case "quest": return "scroll.fill"
+        case "warning": return "exclamationmark.triangle.fill"
+        default: return "sparkles"
+        }
+    }
+
+    private var typeLabel: String {
+        switch type {
+        case "reward": return "REWARD"
+        case "achievement": return "ACHIEVEMENT"
+        case "quest": return "QUEST UPDATE"
+        case "warning": return "WARNING"
+        default: return "SYSTEM MESSAGE"
+        }
+    }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12 * scale) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 12 * scale)
+                    .fill(accent.opacity(0.16))
+                    .frame(width: 42 * scale, height: 42 * scale)
+                Image(systemName: symbol)
+                    .font(.system(size: 19 * scale, weight: .semibold))
+                    .foregroundStyle(accent)
+            }
+            VStack(alignment: .leading, spacing: 5 * scale) {
+                Text(typeLabel)
+                    .font(.system(size: 9 * scale, weight: .bold, design: .rounded))
+                    .tracking(1.3)
+                    .foregroundStyle(accent)
+                Text(title)
+                    .font(.system(size: 15 * scale, weight: .bold))
+                    .foregroundStyle(.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(body)
+                    .font(.system(size: 13 * scale))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(13 * scale)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            RoundedRectangle(cornerRadius: 15 * scale)
+                .fill(
+                    LinearGradient(
+                        colors: [accent.opacity(0.17), Color(.secondarySystemGroupedBackground)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 15 * scale)
+                .stroke(accent.opacity(appeared ? 0.55 : 0.22), lineWidth: 1)
+        }
+        .shadow(color: accent.opacity(appeared ? 0.16 : 0), radius: 12 * scale, y: 3 * scale)
+        .opacity(appeared ? 1 : 0)
+        .scaleEffect(appeared ? 1 : 0.96)
+        .onAppear {
+            withAnimation(.spring(response: 0.48, dampingFraction: 0.76)) {
+                appeared = true
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 }

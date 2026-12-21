@@ -135,10 +135,12 @@ enum RenderNodeParser {
         // `<NativeIf …>…</NativeIf>`：配平扫描命中（正确处理嵌套同名标签）。
         // 命中后由 NativeConditionParser 做属性校验；未配对 / 畸形留在文本流逐字保真。
         let conditionRanges = NativeConditionParser.balancedRanges(in: input)
+        let dynamicEventPattern = "(?is)<PyramidDynamicEvent\\b[^>]*>[\\s\\S]*?</PyramidDynamicEvent\\s*>"
 
         guard let placeholderRegex = try? NSRegularExpression(pattern: placeholderPattern),
               let updateRegex = try? NSRegularExpression(pattern: updatePattern),
-              let actionRegex = try? NSRegularExpression(pattern: actionPattern) else {
+              let actionRegex = try? NSRegularExpression(pattern: actionPattern),
+              let dynamicEventRegex = try? NSRegularExpression(pattern: dynamicEventPattern) else {
             return RenderTree(nodes: [.text(input)])
         }
 
@@ -149,7 +151,7 @@ enum RenderNodeParser {
         struct Hit {
             var range: NSRange
             var kind: Kind
-            enum Kind { case placeholder, update, action, condition }
+            enum Kind { case placeholder, update, action, condition, dynamicEvent }
         }
         var hits: [Hit] = []
         for m in placeholderRegex.matches(in: input, options: [], range: fullRange) {
@@ -163,6 +165,9 @@ enum RenderNodeParser {
         }
         for r in conditionRanges {
             hits.append(Hit(range: r, kind: .condition))
+        }
+        for m in dynamicEventRegex.matches(in: input, options: [], range: fullRange) {
+            hits.append(Hit(range: m.range, kind: .dynamicEvent))
         }
         hits.sort { $0.range.location < $1.range.location }
 
@@ -202,6 +207,8 @@ enum RenderNodeParser {
                         depth: depth
                     )
                 )
+            case .dynamicEvent:
+                nodes.append(parseDynamicEventBlock(rawBlock))
             }
             cursor = hit.range.location + hit.range.length
         }
@@ -417,6 +424,44 @@ enum RenderNodeParser {
     /// `<UpdateVariable>…</UpdateVariable>` —— 解析 JSON Patch → 写 VariableStore → 摘要节点。
     /// 同时兼容历史遗留的 `<<UpdateVariable>>…<</UpdateVariable>>` 双尖括号拼写。
     /// 解析失败（JSON 畸形 / patch 全失败）→ 降级为 `.text(整段含标签)`，不丢内容。
+    /// 解析 Pyramid 专用演出协议。只接受白名单类型和带引号的属性；
+    /// 畸形 / 未知类型整块退回普通文本，绝不吞掉模型输出。
+    private static func parseDynamicEventBlock(_ raw: String) -> RenderNode {
+        let pattern = "(?is)^<PyramidDynamicEvent\\b([^>]*)>([\\s\\S]*?)</PyramidDynamicEvent\\s*>$"
+        guard let regex = try? NSRegularExpression(pattern: pattern),
+              let match = regex.firstMatch(in: raw, options: [], range: NSRange(raw.startIndex..., in: raw)),
+              let attrsRange = Range(match.range(at: 1), in: raw),
+              let bodyRange = Range(match.range(at: 2), in: raw) else {
+            return .text(raw)
+        }
+
+        let attributes = String(raw[attrsRange])
+        func attribute(_ name: String) -> String? {
+            let escaped = NSRegularExpression.escapedPattern(for: name)
+            let pattern = "(?is)\\b" + escaped + "\\s*=\\s*([\\\"'])(.*?)\\\\1"
+            guard let attrRegex = try? NSRegularExpression(pattern: pattern),
+                  let attrMatch = attrRegex.firstMatch(
+                    in: attributes,
+                    options: [],
+                    range: NSRange(attributes.startIndex..., in: attributes)
+                  ),
+                  let valueRange = Range(attrMatch.range(at: 2), in: attributes) else {
+                return nil
+            }
+            return String(attributes[valueRange]).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+
+        guard let type = attribute("type")?.lowercased(),
+              ["reward", "achievement", "quest", "system", "warning"].contains(type),
+              let title = attribute("title"), !title.isEmpty,
+              let rawBodyRange = Range(match.range(at: 2), in: raw) else {
+            return .text(raw)
+        }
+        let body = String(raw[rawBodyRange]).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !body.isEmpty else { return .text(raw) }
+        return .dynamicEvent(type: type, title: title, body: body, raw: raw)
+    }
+
     private static func parseUpdateVariableBlock(
         _ raw: String,
         applyPatches: ([JSONPatchOperation]) throws -> Int

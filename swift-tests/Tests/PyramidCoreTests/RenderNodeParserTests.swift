@@ -264,3 +264,33 @@ final class RenderNodeParserTests: XCTestCase {
         ])
     }
 }
+
+extension RenderNodeParserTests {
+    func test26_dynamicEventIsAnInlineNativeNode() {
+        let event = #"<PyramidDynamicEvent type="reward" title="获得奖励">命运硬币 ×1</PyramidDynamicEvent>"#
+        let input = "他推开门。\n\n\(event)\n\n系统提示结束。"
+        let tree = RenderNodeParser.parse(input)
+
+        XCTAssertEqual(tree.nodes.count, 3)
+        XCTAssertEqual(tree.nodes[1], .dynamicEvent(
+            type: "reward",
+            title: "获得奖励",
+            body: "命运硬币 ×1",
+            raw: event
+        ))
+        XCTAssertTrue(tree.flattenedText.contains(event))
+    }
+
+    func test27_unknownDynamicEventTypeFallsBackToOriginalText() {
+        let input = #"<PyramidDynamicEvent type="custom" title="未知">内容</PyramidDynamicEvent>"#
+        let tree = RenderNodeParser.parse(input)
+        XCTAssertEqual(tree.nodes, [.text(input)])
+    }
+
+    func test28_unclosedDynamicEventRemainsVisible() {
+        let input = #"<PyramidDynamicEvent type="reward" title="奖励">内容尚未结束"#
+        let tree = RenderNodeParser.parse(input)
+        XCTAssertFalse(tree.nodes.isEmpty)
+        XCTAssertTrue(tree.flattenedText.contains(input))
+    }
+}

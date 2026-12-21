@@ -354,6 +354,21 @@ final class ChatViewModel: ObservableObject {
                 }
             }
         }
+        // AI 动态演出为独立 opt-in 功能：关闭时不向请求增加任何额外 token。
+        // 若角色卡 / 当前预设已有自己的演出格式，明确要求模型优先遵循既有格式。
+        if settings.aiDynamicPerformanceEnabled {
+            let dynamicPerformancePrompt = """
+            AI 动态演出（仅在重大剧情事件发生时使用）：
+            - 角色卡或当前预设若已定义自己的系统提示/奖励/任务演出格式，优先遵循它们，不要混用 Pyramid 格式。
+            - 仅当剧情确实发生重要事件时，最多输出一条独立演出块；不要虚构奖励或事件，也不要每轮强行输出。
+            - 格式：<PyramidDynamicEvent type="reward" title="获得奖励">奖励内容</PyramidDynamicEvent>
+            - type 仅可为 reward、achievement、quest、system、warning；title 简短，块内只写纯文本。
+            - 不要在该块内生成 HTML、CSS、JavaScript；没有重要事件时完全省略演出块，正常叙事不受影响。
+            """
+            let prompt = dynamicPerformancePrompt.trimmingCharacters(in: .whitespacesAndNewlines)
+            afterSystemText += afterSystemText.isEmpty ? prompt : "\n\n" + prompt
+        }
+
         let client = OpenAIClient(
             baseURL: settings.baseURL,
             apiKey: settings.apiKey,

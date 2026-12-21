@@ -60,6 +60,11 @@ struct SettingsView: View {
                     } label: {
                         Label("渲染", systemImage: "text.alignleft")
                     }
+                    NavigationLink {
+                        DynamicPerformanceSettingsView(settings: settings)
+                    } label: {
+                        Label("AI 动态演出", systemImage: "sparkles.rectangle.stack")
+                    }
                 }
 
                 // 版本标识：真机排障时先看这里，确认装的是哪个构建。
@@ -338,6 +343,31 @@ struct DisplaySettingsView: View {
             }
         }
         .navigationTitle("渲染")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+// MARK: - AI 动态演出
+
+struct DynamicPerformanceSettingsView: View {
+    @ObservedObject var settings: AppSettings
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("启用 AI 动态演出", isOn: $settings.aiDynamicPerformanceEnabled)
+            } footer: {
+                Text("开启后，Pyramid 会在请求提示词中加入简短规则，让 AI 仅在重要剧情节点生成独立演出消息，例如获得奖励或任务完成。")
+            }
+            Section {
+                Label("关闭时不会向 AI 注入演出规则，也不会把专用标记渲染成演出卡片。", systemImage: "info.circle")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            } footer: {
+                Text("角色卡或当前预设已有自己的演出格式时，应优先遵循它们。此功能不会执行 AI 输出的 HTML、CSS 或 JavaScript。")
+            }
+        }
+        .navigationTitle("AI 动态演出")
         .navigationBarTitleDisplayMode(.inline)
     }
 }
