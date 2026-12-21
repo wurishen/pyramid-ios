@@ -22,8 +22,8 @@ import Foundation
 // **不**做的事（与 HTMLTranspiler / CSSParser 共享的硬边界）：
 // - 不引入 WebView / JavaScriptCore —— `<script>` 永不执行。
 // - 不下载任何远程资源。
-// - 不实现 CSS 选择器 specificity 排序 / `:hover` / `:focus` / `@media` / `var(--x)` /
-//   `calc()`。
+// - 支持 tag / class / ID 复合选择器、后代选择器、直接子元素选择器与 specificity。
+// - 暂不实现 `:hover` / `:focus` / `@media` / `var(--x)` / `calc()`。
 // - 不创建业务组件 —— 容器 tag 仅做样式匹配，**不**派生 PhoneContainer / StatusContainer。
 // - 解析失败 / 不识别一律降级为原文 residual，**绝不**伪造样式。
 
@@ -328,7 +328,14 @@ enum HTMLCSSTranspiler {
                                         element: ElementStyle,
                                         ancestors: [ElementStyle]) -> Bool {
         let normalized = selector.replacingOccurrences(of: ">", with: " > ")
-        let tokens = normalized.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        let rawTokens = normalized.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        var tokens: [String] = []
+        for token in rawTokens {
+            if token != ">", let previous = tokens.last, previous != ">" {
+                tokens.append(" ")
+            }
+            tokens.append(token)
+        }
         guard !tokens.isEmpty, tokens.count % 2 == 1 else { return false }
         guard matchesCompound(tokens[tokens.count - 1], element: element) else { return false }
 
