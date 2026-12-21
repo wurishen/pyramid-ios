@@ -8,11 +8,31 @@ struct ContentView: View {
     @ObservedObject var presets: PresetStore
     @ObservedObject var characters: CharacterStore
     @ObservedObject var displayRegexes: DisplayRegexStore
-    @State private var showQuickSwitcher = false
+    @State private var showQuickSwitcher = ContentView.uiAuditQuickSwitcherLaunch
     // CI UI audit only: lets the simulator capture the real Settings root without UI automation.
+    private static var uiAuditRoute: String? {
+        #if DEBUG
+        let prefix = "--pyramid-ui-audit-route="
+        return ProcessInfo.processInfo.arguments
+            .first(where: { $0.hasPrefix(prefix) })
+            .map { String($0.dropFirst(prefix.count)) }
+        #else
+        return nil
+        #endif
+    }
+
     private static var uiAuditSettingsLaunch: Bool {
         #if DEBUG
         return ProcessInfo.processInfo.arguments.contains("--pyramid-ui-audit-settings")
+            || uiAuditRoute != nil
+        #else
+        return false
+        #endif
+    }
+
+    private static var uiAuditQuickSwitcherLaunch: Bool {
+        #if DEBUG
+        return ProcessInfo.processInfo.arguments.contains("--pyramid-ui-audit-quick-switcher")
         #else
         return false
         #endif
@@ -44,7 +64,8 @@ struct ContentView: View {
                     store: store,
                     presets: presets,
                     characters: characters,
-                    displayRegexes: displayRegexes
+                    displayRegexes: displayRegexes,
+                    auditRoute: ContentView.uiAuditRoute
                 )
                 .opacity(selectedTab == 1 ? 1 : 0)
                 .allowsHitTesting(selectedTab == 1)
