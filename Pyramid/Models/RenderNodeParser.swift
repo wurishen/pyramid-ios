@@ -81,6 +81,11 @@ enum RenderNodeParser {
                     // P11：HTML/CSS 静态分析（在宏切分之前 —— 标签 vs 宏互斥，
                     // HTML 优先；`<style>` 块解析为样式表，class/tag/inline 匹配的容器
                     // 升级 htmlStyled；script / 未知标签仍降级 residual，不丢字）。
+                    // 专用演出标记若不完整或属性非法，按普通原文保留；
+                    // 不让通用 HTML 转换器把未知标签吞成空容器。
+                    if t.localizedCaseInsensitiveContains("<PyramidDynamicEvent") {
+                        return [.text(t)]
+                    }
                     let htmlPass = HTMLCSSTranspiler.transpile(t)
                     if htmlPass.count == 1, case let .text(passed) = htmlPass[0] {
                         // P12a：转译器可能已消费掉 `<style>` 等块 —— 此时 passed != t，
@@ -430,24 +435,25 @@ enum RenderNodeParser {
         let pattern = "(?is)^<PyramidDynamicEvent\\b([^>]*)>([\\s\\S]*?)</PyramidDynamicEvent\\s*>$"
         guard let regex = try? NSRegularExpression(pattern: pattern),
               let match = regex.firstMatch(in: raw, options: [], range: NSRange(raw.startIndex..., in: raw)),
-              let attrsRange = Range(match.range(at: 1), in: raw),
-              let bodyRange = Range(match.range(at: 2), in: raw) else {
+              let attrsRange = Range(match.range(at: 1), in: raw) else {
             return .text(raw)
         }
 
         let attributes = String(raw[attrsRange])
         func attribute(_ name: String) -> String? {
             let escaped = NSRegularExpression.escapedPattern(for: name)
-            let pattern = "(?is)\\b" + escaped + "\\s*=\\s*([\\\"'])(.*?)\\\\1"
+            let pattern = "(?is)\\b" + escaped + "\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')"
             guard let attrRegex = try? NSRegularExpression(pattern: pattern),
                   let attrMatch = attrRegex.firstMatch(
                     in: attributes,
                     options: [],
                     range: NSRange(attributes.startIndex..., in: attributes)
-                  ),
-                  let valueRange = Range(attrMatch.range(at: 2), in: attributes) else {
+                  ) else {
                 return nil
             }
+            let valueRange = Range(attrMatch.range(at: 1), in: attributes)
+                ?? Range(attrMatch.range(at: 2), in: attributes)
+            guard let valueRange else { return nil }
             return String(attributes[valueRange]).trimmingCharacters(in: .whitespacesAndNewlines)
         }
 
