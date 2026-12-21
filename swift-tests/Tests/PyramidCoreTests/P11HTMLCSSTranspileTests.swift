@@ -400,13 +400,13 @@ final class P11HTMLCSSTranspileTests: XCTestCase {
         </div>
         """
         let nodes = HTMLCSSTranspiler.transpile(html)
-        guard case .htmlContainer(let panelChildren) = nodes.first else {
+        guard let panel = nodes.first, case .htmlContainer(let panelChildren) = panel else {
             return XCTFail("expected unstyled panel container")
         }
-        guard case .htmlContainer(let sectionChildren) = panelChildren.first(where: {
+        guard let section = panelChildren.first(where: {
             if case .htmlContainer = $0 { return true }
             return false
-        }) else {
+        }), case .htmlContainer(let sectionChildren) = section else {
             return XCTFail("expected nested section container")
         }
         guard let value = sectionChildren.first(where: {
@@ -429,7 +429,7 @@ final class P11HTMLCSSTranspileTests: XCTestCase {
         <div id="target" class="box" style="color: purple;">content</div>
         """
         let nodes = HTMLCSSTranspiler.transpile(html)
-        guard case .htmlStyled(_, _, let style, _) = nodes.first else {
+        guard let first = nodes.first, case .htmlStyled(_, _, let style, _) = first else {
             return XCTFail("expected styled div")
         }
         let colors = style.declarations.filter { $0.property == "color" }
