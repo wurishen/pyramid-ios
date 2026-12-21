@@ -60,6 +60,7 @@ let package = Package(
                 "AnimationIntentAnalyzerTests.swift",
                 "ClosureLoopTests.swift",
                 "P11HTMLCSSTranspileTests.swift",
+                "AnimationTriggerCoordinatorTests.swift",
             ]
         ),
     ]
