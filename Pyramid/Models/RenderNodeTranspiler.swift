@@ -55,6 +55,17 @@ enum RenderNodeTranspiler {
                 animation: nil
             )
 
+        case let .dynamicEvent(type, title, body, _):
+            // 动态演出在通用 NativeIR 中保留为普通容器 + 文本，不引入新的业务组件。
+            return .container(
+                title: title,
+                children: [
+                    .field(label: "type", value: type),
+                    .text(content: body)
+                ],
+                animation: nil
+            )
+
         case .statusPlaceholder(let statData):
             // 占位符走通用数据通路；与 Transpiler.statData 共用 projector。
             return NativeIRProjector.project(statData: statData)
