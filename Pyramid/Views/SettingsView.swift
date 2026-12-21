@@ -19,98 +19,98 @@ struct SettingsView: View {
                 auditDestination(for: auditRoute)
             } else {
                 List {
-                Section {
-                    NavigationLink {
-                        UserSettingsView(settings: settings)
-                    } label: {
-                        Label("用户", systemImage: "person.crop.circle")
+                    Section {
+                        NavigationLink {
+                            UserSettingsView(settings: settings)
+                        } label: {
+                            Label("用户", systemImage: "person.crop.circle")
+                        }
+                        NavigationLink {
+                            CharacterListView(store: characters, worldBook: worldBook, displayRegexes: displayRegexes, settings: settings)
+                        } label: {
+                            Label("角色卡", systemImage: "person.crop.rectangle.stack")
+                        }
+                        NavigationLink {
+                            APIConfigView(settings: settings)
+                        } label: {                        Label("API 配置", systemImage: "network")
+                        }
                     }
-                    NavigationLink {
-                        CharacterListView(store: characters, worldBook: worldBook, displayRegexes: displayRegexes, settings: settings)
-                    } label: {
-                        Label("角色卡", systemImage: "person.crop.rectangle.stack")
+    
+                    Section {
+                        NavigationLink {
+                            WorldBookSettingsView(
+                                worldBook: worldBook,
+                                settings: settings,
+                                characters: characters
+                            )
+                        } label: {
+                            Label("世界书", systemImage: "book.closed")
+                        }
+                        NavigationLink {
+                            PresetListView(
+                                store: presets,
+                                worldBook: worldBook,
+                                displayRegexes: displayRegexes
+                            )
+                        } label: {
+                            Label("预设", systemImage: "slider.horizontal.3")
+                        }
+                        NavigationLink {
+                            DisplayRegexListView(store: displayRegexes)
+                        } label: {
+                            Label("正则脚本", systemImage: "text.badge.checkmark")
+                        }
+                        NavigationLink {
+                            DisplaySettingsView(settings: settings)
+                        } label: {
+                            Label("渲染", systemImage: "text.alignleft")
+                        }
+                        NavigationLink {
+                            DynamicPerformanceSettingsView(settings: settings)
+                        } label: {
+                            Label("AI 动态演出", systemImage: "sparkles.rectangle.stack")
+                        }
                     }
-                    NavigationLink {
-                        APIConfigView(settings: settings)
-                    } label: {                        Label("API 配置", systemImage: "network")
+    
+                    // 版本标识：真机排障时先看这里，确认装的是哪个构建。
+                    Section {
+                    } footer: {
+                        Text("\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"))")
+                    }
+    
+                    Section {
+                        NavigationLink {
+                            ContextSettingsView(settings: settings)
+                        } label: {
+                            Label("上下文", systemImage: "arrow.up.arrow.down.circle")
+                        }
+                        NavigationLink {
+                            InterfaceSettingsView(settings: settings)
+                        } label: {
+                            Label("界面", systemImage: "rectangle.3.group")
+                        }
+                        NavigationLink {
+                            DataManagementView(
+                                settings: settings,
+                                store: store,
+                                characters: characters,
+                                worldBook: worldBook,
+                                presets: presets
+                            )
+                        } label: {
+                            Label("数据", systemImage: "externaldrive")
+                        }
+                        NavigationLink {
+                            AboutView()
+                        } label: {
+                            Label("关于", systemImage: "info.circle")
+                        }
                     }
                 }
-
-                Section {
-                    NavigationLink {
-                        WorldBookSettingsView(
-                            worldBook: worldBook,
-                            settings: settings,
-                            characters: characters
-                        )
-                    } label: {
-                        Label("世界书", systemImage: "book.closed")
-                    }
-                    NavigationLink {
-                        PresetListView(
-                            store: presets,
-                            worldBook: worldBook,
-                            displayRegexes: displayRegexes
-                        )
-                    } label: {
-                        Label("预设", systemImage: "slider.horizontal.3")
-                    }
-                    NavigationLink {
-                        DisplayRegexListView(store: displayRegexes)
-                    } label: {
-                        Label("正则脚本", systemImage: "text.badge.checkmark")
-                    }
-                    NavigationLink {
-                        DisplaySettingsView(settings: settings)
-                    } label: {
-                        Label("渲染", systemImage: "text.alignleft")
-                    }
-                    NavigationLink {
-                        DynamicPerformanceSettingsView(settings: settings)
-                    } label: {
-                        Label("AI 动态演出", systemImage: "sparkles.rectangle.stack")
-                    }
+                .listStyle(.insetGrouped)
+                .navigationTitle("设置")
+                .navigationBarTitleDisplayMode(.inline)
                 }
-
-                // 版本标识：真机排障时先看这里，确认装的是哪个构建。
-                Section {
-                } footer: {
-                    Text("\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"))")
-                }
-
-                Section {
-                    NavigationLink {
-                        ContextSettingsView(settings: settings)
-                    } label: {
-                        Label("上下文", systemImage: "arrow.up.arrow.down.circle")
-                    }
-                    NavigationLink {
-                        InterfaceSettingsView(settings: settings)
-                    } label: {
-                        Label("界面", systemImage: "rectangle.3.group")
-                    }
-                    NavigationLink {
-                        DataManagementView(
-                            settings: settings,
-                            store: store,
-                            characters: characters,
-                            worldBook: worldBook,
-                            presets: presets
-                        )
-                    } label: {
-                        Label("数据", systemImage: "externaldrive")
-                    }
-                    NavigationLink {
-                        AboutView()
-                    } label: {
-                        Label("关于", systemImage: "info.circle")
-                    }
-                }
-            }
-            .listStyle(.insetGrouped)
-            .navigationTitle("设置")
-            .navigationBarTitleDisplayMode(.inline)
-            }
         }
     }
 
