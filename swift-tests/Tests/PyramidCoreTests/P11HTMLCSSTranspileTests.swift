@@ -450,4 +450,18 @@ final class P11HTMLCSSTranspileTests: XCTestCase {
         XCTAssertEqual(colors, ["red", "green", "purple"])
     }
 
+    /// P12：Flex 布局属性必须被解析为强类型值，供 SwiftUI 原生布局层消费。
+    func test24_parseFlexLayoutDeclarations() {
+        let style = CSSParser.parseInlineStyle(
+            "display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: center; gap: 12px;"
+        )
+        XCTAssertNotNil(style)
+        let values = style?.declarations.compactMap(\.resolved) ?? []
+        XCTAssertTrue(values.contains(.display(.flex)))
+        XCTAssertTrue(values.contains(.flexDirection(.rowReverse)))
+        XCTAssertTrue(values.contains(.justifyContent(.spaceBetween)))
+        XCTAssertTrue(values.contains(.alignItems(.center)))
+        XCTAssertTrue(values.contains(.gap(12, .px)))
+    }
+
 }
