@@ -110,6 +110,37 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             build
 
+      - name: Capture real simulator UI for layout review
+        if: success()
+        run: |
+          set -euo pipefail
+          APP_PATH=$(find ~/Library/Developer/Xcode/DerivedData -path '*/Build/Products/Debug-iphonesimulator/Pyramid.app' -print -quit)
+          test -n "$APP_PATH"
+          DEVICE_UDID=$(xcrun simctl list devices available | awk -F '[()]' '/iPhone 16 Pro \\(/ {print $2; exit}')
+          if [ -z "$DEVICE_UDID" ]; then
+            DEVICE_UDID=$(xcrun simctl list devices available | awk -F '[()]' '/iPhone 16 \\(/ {print $2; exit}')
+          fi
+          test -n "$DEVICE_UDID"
+          xcrun simctl boot "$DEVICE_UDID" 2>/dev/null || true
+          xcrun simctl bootstatus "$DEVICE_UDID" -b
+          xcrun simctl install "$DEVICE_UDID" "$APP_PATH"
+          mkdir -p "$RUNNER_TEMP/ui-audit"
+          xcrun simctl launch "$DEVICE_UDID" com.pyramid.ios
+          sleep 3
+          xcrun simctl io "$DEVICE_UDID" screenshot "$RUNNER_TEMP/ui-audit/01-chat.png"
+          xcrun simctl terminate "$DEVICE_UDID" com.pyramid.ios || true
+          xcrun simctl launch "$DEVICE_UDID" com.pyramid.ios --pyramid-ui-audit-settings
+          sleep 3
+          xcrun simctl io "$DEVICE_UDID" screenshot "$RUNNER_TEMP/ui-audit/02-settings.png"
+      - name: Upload simulator UI screenshots
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pyramid-UI-Audit
+          path: ${{ runner.temp }}/ui-audit/*.png
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Simulator tests (only if PyramidTests target exists)
         run: |
           # 直接 grep pbxproj，避免 xcodebuild -list 在 macOS-15 + Xcode 16 上偶发的
