@@ -660,12 +660,13 @@ private struct NatAnimGroupView: View {
         var view = AnyView(NodeRenderer(node: group.node,
                                         variableStore: variableStore,
                                         sessionId: sessionId,
+                                        coordinator: coordinator,
                                         scale: scale))
         if let coord = coordinator {
             for anim in group.animations {
-                if let token = coord.token(for: anim.trigger) {
-                    view = AnyView(view.modifier(TriggeredAnimModifier(anim: anim, token: token)))
-                }
+                view = AnyView(view.modifier(
+                    TriggeredAnimModifier(anim: anim, token: coord.token(for: anim.trigger))
+                ))
             }
         }
         return view
@@ -783,14 +784,15 @@ private struct NatBranchView: View {
 /// `.onAppear` / `.onDisappear` 不经此 modifier（由 transition 语义承担）。
 private struct TriggeredAnimModifier: ViewModifier {
     let anim: AnimationIR
-    let token: AnyHashable
+    let token: AnyHashable?
 
     @State private var value: Double
 
-    init(anim: AnimationIR, token: AnyHashable) {
+    init(anim: AnimationIR, token: AnyHashable?) {
         self.anim = anim
         self.token = token
-        _value = State(initialValue: anim.to)
+        let initialValue = anim.trigger == .onAppear ? anim.from : anim.to
+        _value = State(initialValue: initialValue)
     }
 
     func body(content: Content) -> some View {
@@ -812,8 +814,23 @@ private struct TriggeredAnimModifier: ViewModifier {
                 content.rotationEffect(.degrees(value))
             }
         }
-        .onChange(of: token) { _ in
-            replay()
+        .onChange(of: token) { newToken in
+            guard newToken != nil else { return }
+            switch anim.trigger {
+            case .onPathChange, .onAction:
+                replay()
+            case .onAppear, .onDisappear:
+                break
+            }
+        }
+        .onAppear {
+            guard anim.trigger == .onAppear else { return }
+            // 初始状态就是 from；在视图挂载后动画到终态。
+            DispatchQueue.main.async {
+                withAnimation(AnimationRenderer.swiftUIAnimation(anim)) {
+                    value = anim.to
+                }
+            }
         }
     }
 
