@@ -16,11 +16,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Select Xcode 16.2
+      - name: Select Xcode 16.4
         run: |
-          XCODE_PATH="/Applications/Xcode_16.2.app"
+          XCODE_PATH="/Applications/Xcode_16.4.app"
           if [ ! -d "$XCODE_PATH" ]; then
-            echo "::error::Xcode 16.2 not found at $XCODE_PATH"
+            echo "::error::Xcode 16.4 not found at $XCODE_PATH"
             exit 1
           fi
           sudo xcode-select -s "$XCODE_PATH/Contents/Developer"
@@ -77,20 +77,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Select Xcode 16.2
-        # 锁定 macOS-14 上预装的 Xcode 16.2（默认 15.4 在加载带 Testable 的
+      - name: Select Xcode 16.4
+        # 锁定 macOS-14 上预装的 Xcode 16.4（默认 15.4 在加载带 Testable 的
         # scheme 时会崩 -[__NSArrayM setScheme:]: unrecognized selector）。
         run: |
-          XCODE_PATH="/Applications/Xcode_16.2.app"
+          XCODE_PATH="/Applications/Xcode_16.4.app"
           if [ ! -d "$XCODE_PATH" ]; then
-            echo "::error::Xcode 16.2 not found at $XCODE_PATH"
+            echo "::error::Xcode 16.4 not found at $XCODE_PATH"
             xcodebuild -version
             exit 1
           fi
           sudo xcode-select -s "$XCODE_PATH/Contents/Developer"
           xcodebuild -version
           # 把 Xcode 版本写到 cache key，避免不同 Xcode 之间的 DerivedData 串味。
-          echo "XCODE_VERSION=16.2" >> "$GITHUB_ENV"
+          echo "XCODE_VERSION=16.4" >> "$GITHUB_ENV"
 
       - name: Cache DerivedData + SwiftPM build
         uses: actions/cache@v4
@@ -134,15 +134,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Select Xcode 16.2
+      - name: Select Xcode 16.4
         run: |
-          XCODE_PATH="/Applications/Xcode_16.2.app"
+          XCODE_PATH="/Applications/Xcode_16.4.app"
           if [ ! -d "$XCODE_PATH" ]; then
-            echo "::error::Xcode 16.2 not found at $XCODE_PATH"
+            echo "::error::Xcode 16.4 not found at $XCODE_PATH"
             exit 1
           fi
           sudo xcode-select -s "$XCODE_PATH/Contents/Developer"
-          echo "XCODE_VERSION=16.2" >> "$GITHUB_ENV"
+          echo "XCODE_VERSION=16.4" >> "$GITHUB_ENV"
 
       - name: Cache DerivedData
         uses: actions/cache@v4
