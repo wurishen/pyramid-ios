@@ -386,4 +386,55 @@ final class P11HTMLCSSTranspileTests: XCTestCase {
         let nodes = HTMLCSSTranspiler.transpile(html)
         XCTAssertFalse(nodes.isEmpty, "自闭合标签输入应正常产出节点")
     }
+
+    /// 后代选择器应沿原生 RenderNode 祖先链匹配，而不是因为存在空格就忽略。
+    func test22_descendantSelectorMatchesNestedNativeNodes() {
+        let html = """
+        <style>
+        .panel .value { color: red; }
+        </style>
+        <div class="panel">
+          <section>
+            <span class="value">nested value</span>
+          </section>
+        </div>
+        """
+        let nodes = HTMLCSSTranspiler.transpile(html)
+        guard case .htmlContainer(let panelChildren) = nodes.first else {
+            return XCTFail("expected unstyled panel container")
+        }
+        guard case .htmlContainer(let sectionChildren) = panelChildren.first(where: {
+            if case .htmlContainer = $0 { return true }
+            return false
+        }) else {
+            return XCTFail("expected nested section container")
+        }
+        guard let value = sectionChildren.first(where: {
+            if case .htmlStyled(_, let classes, _, _) = $0 { return classes.contains("value") }
+            return false
+        }), case .htmlStyled(_, _, let style, _) = value else {
+            return XCTFail("descendant selector should style .value")
+        }
+        XCTAssertTrue(style.declarations.contains(where: { $0.property == "color" && $0.value == "red" }))
+    }
+
+    /// CSS specificity 高于源码先后顺序；ID 选择器高于 class，inline style 最后覆盖。
+    func test23_specificityAndInlineCascade() {
+        let html = """
+        <style>
+        .box { color: red; }
+        div { color: blue; }
+        #target { color: green; }
+        </style>
+        <div id="target" class="box" style="color: purple;">content</div>
+        """
+        let nodes = HTMLCSSTranspiler.transpile(html)
+        guard case .htmlStyled(_, _, let style, _) = nodes.first else {
+            return XCTFail("expected styled div")
+        }
+        let colors = style.declarations.filter { $0.property == "color" }
+        XCTAssertEqual(colors.count, 1)
+        XCTAssertEqual(colors.first?.value, "purple")
+    }
+
 }
