@@ -145,6 +145,7 @@ enum HTMLCSSTranspiler {
             guard allowedStyleTags.contains(tag) else { continue }
             out.append(ElementStyle(
                 tag: tag,
+                id: attrs["id"],
                 classNames: parseClassNames(classAttr),
                 inlineStyle: styleAttr.flatMap { CSSParser.parseInlineStyle($0) }
             ))
@@ -225,6 +226,7 @@ enum HTMLCSSTranspiler {
 
     struct ElementStyle {
         var tag: String
+        var id: String?
         var classNames: [String]
         var inlineStyle: CSSStyleDeclaration?
     }
@@ -236,39 +238,42 @@ enum HTMLCSSTranspiler {
     private static func upgradeContainer(_ node: RenderNode,
                                          sheet: CSSStyleSheet,
                                          elementStyles: [ElementStyle],
-                                         styleIndex: inout Int) -> RenderNode {
+                                         styleIndex: inout Int,
+                                         ancestors: [ElementStyle] = []) -> RenderNode {
         switch node {
         case .htmlContainer(let children):
-            // 取下一个 ElementStyle
             let es: ElementStyle? = styleIndex < elementStyles.count ? elementStyles[styleIndex] : nil
             styleIndex += 1
-            // 递归处理 children（每个子 .htmlContainer 会再消费下一个 ElementStyle）
+            let childAncestors = es.map { ancestors + [$0] } ?? ancestors
             let newChildren = children.map {
-                upgradeContainer($0, sheet: sheet, elementStyles: elementStyles, styleIndex: &styleIndex)
+                upgradeContainer($0, sheet: sheet, elementStyles: elementStyles,
+                                 styleIndex: &styleIndex, ancestors: childAncestors)
             }
-            if let es = es, let merged = mergedStyle(for: es, sheet: sheet) {
-                return .htmlStyled(tag: es.tag,
-                                   classNames: es.classNames,
-                                   style: merged,
-                                   children: newChildren)
+            if let es, let merged = mergedStyle(for: es, ancestors: ancestors, sheet: sheet) {
+                return .htmlStyled(tag: es.tag, classNames: es.classNames,
+                                   style: merged, children: newChildren)
             }
             return .htmlContainer(children: newChildren)
 
         case .htmlStyled(let tag, let classNames, let style, let children):
-            // 已是 styled —— children 走普通递归（但不消费 styleIndex，因 ElementStyle
-            // 列表是按 outerHTML 出现顺序构造的，每个元素只消费一次）。
-            // 简化：保留 style 不动；children 用独立 styleIndex。
             let newChildren = children.map {
-                upgradeContainer($0, sheet: sheet, elementStyles: elementStyles, styleIndex: &styleIndex)
+                upgradeContainer($0, sheet: sheet, elementStyles: elementStyles,
+                                 styleIndex: &styleIndex, ancestors: ancestors)
             }
             return .htmlStyled(tag: tag, classNames: classNames, style: style, children: newChildren)
 
-        case let .condition(condNode):
+        case .condition(let condNode):
             return .condition(NativeConditionNode(
                 condition: condNode.condition,
                 raw: condNode.raw,
-                whenTrue: condNode.whenTrue.map { upgradeContainer($0, sheet: sheet, elementStyles: elementStyles, styleIndex: &styleIndex) },
-                whenFalse: condNode.whenFalse.map { upgradeContainer($0, sheet: sheet, elementStyles: elementStyles, styleIndex: &styleIndex) }
+                whenTrue: condNode.whenTrue.map {
+                    upgradeContainer($0, sheet: sheet, elementStyles: elementStyles,
+                                     styleIndex: &styleIndex, ancestors: ancestors)
+                },
+                whenFalse: condNode.whenFalse.map {
+                    upgradeContainer($0, sheet: sheet, elementStyles: elementStyles,
+                                     styleIndex: &styleIndex, ancestors: ancestors)
+                }
             ))
 
         default:
@@ -276,49 +281,102 @@ enum HTMLCSSTranspiler {
         }
     }
 
-    /// 给一个 ElementStyle 算出最终合并后的 CSSStyleDeclaration。
-    /// 若没有任何匹配 / inline，返回 nil（调用方走原 htmlContainer 路径）。
     private static func mergedStyle(for es: ElementStyle,
+                                    ancestors: [ElementStyle],
                                     sheet: CSSStyleSheet) -> CSSStyleDeclaration? {
-        let matchedCSS = matchedDeclarations(tag: es.tag, classNames: es.classNames, sheet: sheet)
-        var merged: CSSStyleDeclaration = matchedCSS
+        var merged = matchedDeclarations(for: es, ancestors: ancestors, sheet: sheet)
         if let inline = es.inlineStyle {
             merged = CSSStyleDeclaration.merge(merged, inline)
         }
-        if merged.isEmpty { return nil }
-        return merged
+        return merged.isEmpty ? nil : merged
     }
 
-    /// 在 stylesheet 里查找匹配当前 tag / class 的所有规则，返回合并后的 declaration。
-    /// 匹配策略：CSS `tag` 选择器 / `.class` 选择器 / `tag.class` 复合选择器。
-    /// 后代选择器 `tag .class` 不在本层处理（无 ancestor 信息）。
-    private static func matchedDeclarations(tag: String, classNames: [String],
-                                             sheet: CSSStyleSheet) -> CSSStyleDeclaration {
-        var merged = CSSStyleDeclaration(declarations: [])
-        for rule in sheet.rules {
-            if selectorMatches(rule.selector, tag: tag, classNames: classNames) {
-                merged = CSSStyleDeclaration.merge(merged, rule.declarations)
+    /// 按 CSS specificity 与源码顺序合并匹配规则；inline style 最后覆盖。
+    private static func matchedDeclarations(for element: ElementStyle,
+                                            ancestors: [ElementStyle],
+                                            sheet: CSSStyleSheet) -> CSSStyleDeclaration {
+        let matched = sheet.rules.enumerated().compactMap { index, rule -> (Int, Int, CSSStyleDeclaration)? in
+            guard selectorMatches(rule.selector, element: element, ancestors: ancestors) else { return nil }
+            return (specificity(rule.selector), index, rule.declarations)
+        }.sorted {
+            $0.0 == $1.0 ? $0.1 < $1.1 : $0.0 < $1.0
+        }
+        return matched.reduce(CSSStyleDeclaration(declarations: [])) {
+            CSSStyleDeclaration.merge($0, $1.2)
+        }
+    }
+
+    /// 以十进制权重表示 (ID, class, tag) specificity，便于稳定排序。
+    private static func specificity(_ selector: String) -> Int {
+        guard let regex = try? NSRegularExpression(pattern: "#[\\w-]+|\\.[\\w-]+|[A-Za-z][\\w-]*") else {
+            return 0
+        }
+        let ns = selector as NSString
+        var ids = 0, classes = 0, tags = 0
+        for match in regex.matches(in: selector, range: NSRange(location: 0, length: ns.length)) {
+            let token = ns.substring(with: match.range)
+            if token.hasPrefix("#") { ids += 1 }
+            else if token.hasPrefix(".") { classes += 1 }
+            else { tags += 1 }
+        }
+        return ids * 10_000 + classes * 100 + tags
+    }
+
+    /// 支持单一复合选择器，以及由空格 / > 连接的后代和直接子元素选择器。
+    /// 例如: .panel .value、.panel > .value、section.card .value。
+    private static func selectorMatches(_ selector: String,
+                                        element: ElementStyle,
+                                        ancestors: [ElementStyle]) -> Bool {
+        let normalized = selector.replacingOccurrences(of: ">", with: " > ")
+        let tokens = normalized.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        guard !tokens.isEmpty, tokens.count % 2 == 1 else { return false }
+        guard matchesCompound(tokens[tokens.count - 1], element: element) else { return false }
+
+        var tokenIndex = tokens.count - 1
+        var ancestorIndex = ancestors.count - 1
+        while tokenIndex >= 2 {
+            let combinator = tokens[tokenIndex - 1]
+            let compound = tokens[tokenIndex - 2]
+            if combinator == ">" {
+                guard ancestorIndex >= 0,
+                      matchesCompound(compound, element: ancestors[ancestorIndex]) else { return false }
+                ancestorIndex -= 1
+            } else {
+                var found: Int?
+                if ancestorIndex >= 0 {
+                    for index in stride(from: ancestorIndex, through: 0, by: -1)
+                    where matchesCompound(compound, element: ancestors[index]) {
+                        found = index
+                        break
+                    }
+                }
+                guard let found else { return false }
+                ancestorIndex = found - 1
+            }
+            tokenIndex -= 2
+        }
+        return true
+    }
+
+    private static func matchesCompound(_ compound: String, element: ElementStyle) -> Bool {
+        guard !compound.isEmpty,
+              let regex = try? NSRegularExpression(pattern: "^[A-Za-z][\\w-]*|\\.[\\w-]+|#[\\w-]+") else {
+            return false
+        }
+        let ns = compound as NSString
+        let matches = regex.matches(in: compound, range: NSRange(location: 0, length: ns.length))
+        guard !matches.isEmpty,
+              matches.map({ ns.substring(with: $0.range) }).joined() == compound else { return false }
+        for match in matches {
+            let token = ns.substring(with: match.range)
+            if token.hasPrefix("#") {
+                guard element.id == String(token.dropFirst()) else { return false }
+            } else if token.hasPrefix(".") {
+                guard element.classNames.contains(String(token.dropFirst())) else { return false }
+            } else if token.lowercased() != element.tag.lowercased() {
+                return false
             }
         }
-        return merged
-    }
-
-    private static func selectorMatches(_ selector: String, tag: String,
-                                        classNames: [String]) -> Bool {
-        let s = selector.trimmingCharacters(in: .whitespaces)
-        if s.isEmpty { return false }
-        // 单段选择器（本层不支持后代，因为没有 ancestor 信息）
-        if s.contains(" ") { return false }
-        if s.hasPrefix("#") { return false }
-        if s.hasPrefix(".") {
-            let cls = String(s.dropFirst())
-            return classNames.contains(cls)
-        }
-        if let dot = s.firstIndex(of: ".") {
-            let t = String(s[..<dot])
-            let cls = String(s[s.index(after: dot)...])
-            return t == tag && classNames.contains(cls)
-        }
-        return s == tag
+        return true
     }
 }
